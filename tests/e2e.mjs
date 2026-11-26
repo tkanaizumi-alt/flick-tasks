@@ -527,6 +527,48 @@ check('知らない種類は断る', (await B.call(`/api/tasks/${rt.id}/reaction
   check('倒していないボスとは再戦できない', (await A.call('/api/battle/turn', 'POST', { kind: 'rematch', stage: 999 })).status === 400)
 }
 
+// 時の迷宮 (1 日 1 回の 3 連戦)
+{
+  const s0 = await A.call('/api/labyrinth')
+  check('時の迷宮の入口', typeof s0.tasksToday === 'number' && typeof s0.hpBonus === 'number' && 'run' in s0, s0)
+  let run = s0.run
+  if (!run) {
+    const r = await A.call('/api/labyrinth/start', 'POST', {})
+    run = r.run
+    check('時の迷宮に入る (1階・バトルから)', run?.status === 'battle' && run.floor === 1 && run.battle?.turns.length === 0 && run.hp === run.maxHp, r)
+  }
+  check('1日に2回は入れない', (await A.call('/api/labyrinth/start', 'POST', {})).status === 400)
+  if (run?.status === 'battle') check('バトル中は強化カードを選べない', (await A.call('/api/labyrinth/pick', 'POST', { choice: 'might' })).status === 400)
+  let checkedPick = false
+  for (let i = 0; i < 200 && run && !['cleared', 'lost'].includes(run.status); i++) {
+    if (run.status === 'battle') {
+      const st = run.battle
+      const a = st.next === 'heavy' ? 'guard' : st.hp < st.maxHp * 0.35 && st.potions > 0 ? 'heal' : st.gauge >= 100 ? 'skill' : 'attack'
+      const x = await A.call('/api/labyrinth/act', 'POST', { action: a })
+      if (!x.run) break
+      run = x.run
+    } else if (run.status === 'choose') {
+      if (!checkedPick) {
+        check('出ていない強化カードは選べない', (await A.call('/api/labyrinth/pick', 'POST', { choice: 'nope' })).status === 400)
+        checkedPick = true
+      }
+      const floor = run.floor
+      const x = await A.call('/api/labyrinth/pick', 'POST', { choice: run.offers[0] })
+      check('強化カードを選ぶと次の階へ', x.run?.floor === floor + 1 && x.run.boons.includes(run.offers[0]) && x.run.status === 'battle', x.run && { floor: x.run.floor, boons: x.run.boons })
+      run = x.run
+    } else if (run.status === 'chest') {
+      check('踏破の宝箱は 3 つ', run.chest.length === 3, run.chest)
+      const x = await A.call('/api/labyrinth/pick', 'POST', { choice: 'gold' })
+      check('宝箱の代わりに💰で受け取れる', x.run?.status === 'cleared' && x.run.reward?.gold > 0, x.run?.reward)
+      run = x.run
+    }
+  }
+  check('時の迷宮が最後まで進む (踏破か力尽きる)', ['cleared', 'lost'].includes(run?.status), run?.status)
+  check('終わったあとは行動できない', (await A.call('/api/labyrinth/act', 'POST', { action: 'attack' })).status === 400)
+  const s1 = await A.call('/api/labyrinth')
+  check('みんなの今日の結果に出る', s1.today?.some((o) => o.me && o.status === run?.status), s1.today)
+}
+
 // ミッションのまとめて受け取り・隠し要素の「？？？」の数
 {
   const ms = (await A.call('/api/missions')).missions

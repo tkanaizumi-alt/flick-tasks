@@ -3,6 +3,7 @@ import type { BattleResult, Enemy, Item, MissionDef, PlayerState, Slot, StatKey,
 import type { AchievementDef, AchievementStats } from '../shared/achievements'
 import type { ClientFeature } from '../shared/usage'
 import type { TbState, TurnAction } from '../shared/turn'
+import type { LabInfo, LabRunView } from '../shared/labyrinth'
 
 export interface XpChange {
   amount: number
@@ -52,6 +53,10 @@ export const api = {
   codex: () => req<{ names: string[]; claimed: number }>('/api/codex'),
   claimCodex: () => req<{ player: PlayerState; gold: number; count: number; names: string[] }>('/api/codex/claim', { method: 'POST', json: {} }),
   coop: () => req<CoopState>('/api/coop'),
+  labyrinth: () => req<LabInfo>('/api/labyrinth'),
+  labStart: () => req<{ run: LabRunView }>('/api/labyrinth/start', { method: 'POST', json: {} }),
+  labAct: (action: TurnAction) => req<{ run: LabRunView; gold: number; player?: PlayerState }>('/api/labyrinth/act', { method: 'POST', json: { action } }),
+  labPick: (choice: string) => req<{ run: LabRunView; player?: PlayerState }>('/api/labyrinth/pick', { method: 'POST', json: { choice } }),
   turnActive: () => req<{ battle: TurnBattleInfo | null }>('/api/battle/turn'),
   turnStart: (kind: TurnKind, stage?: number) => req<TurnBattleInfo>('/api/battle/turn', { method: 'POST', json: { kind, stage } }),
   turnAct: (id: string, action: TurnAction) =>

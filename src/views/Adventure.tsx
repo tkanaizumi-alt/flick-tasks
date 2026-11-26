@@ -41,6 +41,7 @@ import type { Celebration } from '../components/Rewards'
 import { Achievements } from '../components/Achievements'
 import { EventBanner, EventBossPanel, PetPanel, RaidPanel, ShopPanel, SparPanel } from '../components/GameExtras'
 import { CodexPanel, CoopPanel, SetSummary } from '../components/Collection'
+import { LabyrinthPanel } from '../components/Labyrinth'
 
 import type { BattleMode } from '../components/BattleModal'
 import { EVENT_SKINS, REMATCH_DAILY, bulkMergePlan, hasEventSkin, materialsFor, rematchGold } from '../../shared/extras'
@@ -243,6 +244,7 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
               ⚔️ 続きのバトルがあります（{pending.state.enemy.name}・ターン{pending.state.turns.length}）
             </button>
           )}
+          <LabyrinthPanel me={me} onPlayer={onPlayer} toast={toast} />
           <RaidPanel
             refresh={player.xp}
             toast={toast}

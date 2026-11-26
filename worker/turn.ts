@@ -15,7 +15,7 @@ const KINDS: TurnKind[] = ['stage', 'rematch', 'event']
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 /** 戦闘に使うところだけ (装備は身につけているものだけ) */
-const snapshotOf = (p: PlayerState): BattleStats => ({
+export const snapshotOf = (p: PlayerState): BattleStats => ({
   stats: p.stats,
   skills: p.skills,
   items: equippedItems(p),

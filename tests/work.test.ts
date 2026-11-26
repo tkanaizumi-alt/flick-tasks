@@ -4,6 +4,7 @@ import { COOP_QUESTS, PET_EVOLVE_GOLD, PET_MAP, coopForWeek, petBonus, petEffect
 import { CODEX_GEAR, CODEX_REWARDS, codexClaimable, codexOf } from '../shared/collection'
 import { ACHIEVEMENT_MAP } from '../shared/achievements'
 import { bestGear } from '../shared/optimize'
+import { TIME_GEAR } from '../shared/labyrinth'
 import { isOntime } from '../worker/game'
 
 const NOW = Date.parse('2026-11-17T12:00:00+09:00')
@@ -60,7 +61,8 @@ describe('セット効果', () => {
     expect(effectiveStats(on).atk).toBeGreaterThan(effectiveStats(off).atk)
   })
   it('シリーズの名前はどれも装備の名前にある (季節の限定装備のセットも含む)', () => {
-    const all = new Set([...CODEX_GEAR.map((g) => g.name)])
+    // 時の迷宮の装備は宝箱からは出ないので、迷宮の装備の名前も含める
+    const all = new Set([...CODEX_GEAR.map((g) => g.name), ...Object.values(TIME_GEAR)])
     for (const s of GEAR_SETS.filter((x) => !x.event)) for (const n of s.pieces) expect(all.has(n), n).toBe(true)
     expect(GEAR_SETS.filter((x) => x.event).length).toBeGreaterThan(5)
     expect(setOf('覇王の槍')?.id).toBe('overlord')

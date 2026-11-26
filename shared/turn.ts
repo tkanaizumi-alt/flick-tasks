@@ -129,6 +129,28 @@ export interface TbTurn extends TurnLog {
   stunned?: boolean
   /** 毒・やけどのダメージ */
   dot?: number
+  /** 時の砂で強攻撃を防いだ */
+  blocked?: boolean
+}
+
+/**
+ * バトルの始まり方と敵の性格 (時の迷宮で使う)。何も渡さなければふつうのターン制バトル
+ */
+export interface TbOptions {
+  /** 始めの体力 (前のバトルから持ち越し)。最大体力を超えない */
+  hp?: number
+  /** 回復薬の数 */
+  potions?: number
+  /** 始めの必殺ゲージ */
+  gauge?: number
+  /** わざの待ち時間を減らす */
+  cdCut?: number
+  /** 強攻撃を無効にできる回数 (時の砂) */
+  shields?: number
+  /** 敵が力をためる確率 */
+  chargeRate?: number
+  /** 敵の体力が半分以下になると、攻撃が ×(1 + enrage) */
+  enrage?: number
 }
 
 export interface TbState {
@@ -146,17 +168,21 @@ export interface TbState {
   status: TbStatus
   /** 次のターンの敵の行動 (画面に出す) */
   next: EnemyMove
+  /** 残りの時の砂 (強攻撃を無効にできる回数) */
+  shields: number
+  /** 敵が怒っている (体力が半分以下で攻撃アップ) */
+  enraged: boolean
   done: boolean
   win: boolean
 }
 
 /** 敵の行動の順番 (選んだ行動に左右されないよう、別の乱数で先に決める) */
-export function enemyMoves(seed: number, n = MAX_TURNS): EnemyMove[] {
+export function enemyMoves(seed: number, n = MAX_TURNS, chargeRate = TB_CHARGE_RATE): EnemyMove[] {
   const r = rng((seed ^ 0x9e3779b9) >>> 0)
   const out: EnemyMove[] = []
   for (let i = 0; i < n; i++) {
     const prev = out[i - 1]
-    out.push(prev === 'charge' ? 'heavy' : i >= 1 && prev !== 'heavy' && r() < TB_CHARGE_RATE ? 'charge' : 'attack')
+    out.push(prev === 'charge' ? 'heavy' : i >= 1 && prev !== 'heavy' && r() < chargeRate ? 'charge' : 'attack')
   }
   return out
 }
@@ -176,9 +202,9 @@ export function canAct(s: Pick<TbState, 'done' | 'gauge' | 'potions'> & Partial<
 }
 
 /** seed と行動の列から、今の状態を計算する。できない行動は「たたかう」として扱う */
-export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: TurnAction[]): TbState {
+export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: TurnAction[], opts: TbOptions = {}): TbState {
   const r = rng(seed)
-  const moves = enemyMoves(seed)
+  const moves = enemyMoves(seed, MAX_TURNS, opts.chargeRate ?? TB_CHARGE_RATE)
   const s = effectiveStats(p)
   const job = p.job ?? DEFAULT_JOB
   const bonus = p.bonus ?? NO_BONUS
@@ -190,10 +216,12 @@ export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: 
   const special = jobSpecial(p)
   const cd: Record<string, number> = {}
   const st: TbStatus = { ...NO_STATUS }
-  let hp = s.hp
+  let hp = Math.max(1, Math.min(s.hp, opts.hp ?? s.hp))
   let enemyHp = enemy.hp
-  let gauge = 0
-  let potions = TB_POTIONS
+  let gauge = Math.min(TB_GAUGE_MAX, opts.gauge ?? 0)
+  let potions = opts.potions ?? TB_POTIONS
+  let shields = opts.shields ?? 0
+  const enraged = () => !!opts.enrage && enemyHp <= enemy.hp / 2
   let gutsUsed = false
   let phoenixUsed = false
   const turns: TbTurn[] = []
@@ -267,7 +295,7 @@ export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: 
       if (b?.kind === 'guard') ((st.guard = b.turns), (st.guardValue = b.value))
       if (b?.kind === 'weaken') ((st.weaken = b.turns), (st.weakenValue = b.value))
       if (b?.kind === 'dot') ((st.dotDmg = Math.max(st.dot > 0 ? st.dotDmg : 0, Math.round(s.atk * b.value))), (st.dot = b.turns))
-      cd[tech.id] = tech.cd + 1
+      cd[tech.id] = Math.max(1, tech.cd + 1 - (opts.cdCut ?? 0))
       log.tech = tech.id
       log.fx = tech.fx
     } else if (action === 'heal') {
@@ -288,11 +316,16 @@ export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: 
       log.stunned = true
       if (moves[turn] === 'heavy') moves[turn] = 'attack'
     }
-    if (enemyHp > 0 && move !== 'charge' && !log.stunned) {
+    if (enemyHp > 0 && move === 'heavy' && !log.stunned && shields > 0) {
+      // 時の砂: 強攻撃を 1 回だけ無効にする
+      shields--
+      log.blocked = true
+    } else if (enemyHp > 0 && move !== 'charge' && !log.stunned) {
       if (fx.dodge && r() < fx.dodge) {
         log.dodged = true
       } else {
         let taken = enemy.atk * (0.9 + r() * 0.2) * job.guard * bonus.guard * sb.guard
+        if (enraged()) taken *= 1 + (opts.enrage ?? 0)
         if (move === 'heavy') taken *= TB_HEAVY_MULT
         if (action === 'guard') taken *= TB_GUARD
         if (st.guard > 0) taken *= 1 - st.guardValue
@@ -348,6 +381,8 @@ export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: 
     special: special.id,
     status: { ...st },
     next: moves[Math.min(turns.length, moves.length - 1)],
+    shields,
+    enraged: enraged(),
     done,
     win: enemyHp <= 0,
   }
@@ -380,12 +415,12 @@ export function plainPlan(s: TbState): TurnAction {
 }
 
 /** 作戦どおりに最後まで戦った結果 */
-export function playOut(p: BattleStats, enemy: Enemy, seed: number, plan: (s: TbState) => TurnAction = simplePlan) {
+export function playOut(p: BattleStats, enemy: Enemy, seed: number, plan: (s: TbState) => TurnAction = simplePlan, opts: TbOptions = {}) {
   const actions: TurnAction[] = []
-  let s = turnBattle(p, enemy, seed, actions)
+  let s = turnBattle(p, enemy, seed, actions, opts)
   while (!s.done) {
     actions.push(plan(s))
-    s = turnBattle(p, enemy, seed, actions)
+    s = turnBattle(p, enemy, seed, actions, opts)
   }
   return s
 }

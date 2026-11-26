@@ -918,6 +918,8 @@ export async function purgeOldDone(db: D1Database) {
     db.prepare('DELETE FROM usage WHERE created_at < ?').bind(now - 90 * 86400000),
     // ターン制バトルの記録 (続きができるのは当日だけで十分)
     db.prepare('DELETE FROM turn_battles WHERE created_at < ?').bind(now - 2 * 86400000),
+    // 時の迷宮: 踏破した記録 (実績に使う) は残し、終わらなかったものは 1 週間で消す
+    db.prepare("DELETE FROM labyrinth_runs WHERE status <> 'cleared' AND created_at < ?").bind(now - 7 * 86400000),
   ])
   return res.meta.changes ?? 0
 }

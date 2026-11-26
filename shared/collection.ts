@@ -1,5 +1,6 @@
 /** 図鑑: 手に入れた装備・倒したボス・解放したスキン。うめた割合でご褒美 */
 import { GEAR_NAMES, MAIN_STAGES, OPEN_STAGES, RARITY_ORDER, SKINS, enemyForStage, skinUnlocked, type Rarity, type Slot } from './game'
+import { TIME_GEAR } from './labyrinth'
 import { EVENTS } from './extras'
 
 export interface CodexEntry {
@@ -12,7 +13,7 @@ export interface CodexEntry {
   slot?: Slot
 }
 export interface CodexSection {
-  key: 'gear' | 'boss' | 'secret' | 'skin' | 'event'
+  key: 'gear' | 'boss' | 'secret' | 'skin' | 'time' | 'event'
   label: string
   entries: CodexEntry[]
   /** 割合に数えるか (季節イベントの限定装備は数えない) */
@@ -82,6 +83,13 @@ export function codexOf(x: CodexInput) {
       label: 'スキン',
       counted: true,
       entries: SKINS.map((s) => ({ id: `s:${s.id}`, name: s.name, icon: s.emoji, got: skinUnlocked(s, x.level, x.stage, x.ownedSkins, x.achieved) })),
+    },
+    // 時の迷宮の装備 (数には入らない)
+    {
+      key: 'time',
+      label: '時の迷宮の装備',
+      counted: false,
+      entries: (Object.keys(TIME_GEAR) as Slot[]).map((slot) => ({ id: `t:${TIME_GEAR[slot]}`, name: TIME_GEAR[slot], icon: slot, got: names.has(TIME_GEAR[slot]), slot })),
     },
     {
       key: 'event',

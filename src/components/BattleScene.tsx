@@ -32,6 +32,8 @@ export interface Beat {
   foe: 'attack' | 'heavy' | 'charge' | 'none'
   stunned?: boolean
   dodged?: boolean
+  /** 時の砂で強攻撃を防いだ */
+  blocked?: boolean
   taken: number
   healed: number
   dot?: number
@@ -39,7 +41,7 @@ export interface Beat {
   revive?: boolean
 }
 
-export type SceneTheme = 'meadow' | 'forest' | 'desert' | 'night' | 'volcano' | 'tower' | 'event' | 'arena'
+export type SceneTheme = 'meadow' | 'forest' | 'desert' | 'night' | 'volcano' | 'tower' | 'event' | 'arena' | 'time'
 /** シークレットの章 (31〜100) の背景 */
 const SECRET_THEMES: SceneTheme[] = ['night', 'desert', 'meadow', 'tower', 'forest', 'volcano', 'tower']
 export const themeFor = (stage: number, mode?: string): SceneTheme =>
@@ -131,7 +133,7 @@ export function BattleScene({
   const ranged = !!b?.fx && RANGED.includes(b.fx)
   const big = !!b && (b.hits.some((h) => h.crit || h.smash) || !!b.special)
   const foeActs = !!b && (b.foe === 'attack' || b.foe === 'heavy')
-  const foeLands = foeActs && !b.dodged
+  const foeLands = foeActs && !b.dodged && !b.blocked
   const lastHit = b ? t.hit + Math.max(0, b.hits.length - 1) * 130 : 0
 
   // 自分の動き
@@ -167,6 +169,12 @@ export function BattleScene({
     <div className={`scene th-${theme} ${done ? (win ? 'won' : 'lost') : ''}`} aria-hidden="true" style={{ ['--k' as string]: k }}>
       {/* 背景 (ゆっくり流れる雲・星など) */}
       <div className="sc-sky" />
+      {theme === 'time' && (
+        <div className="sc-clock">
+          <i className="hand h" />
+          <i className="hand m" />
+        </div>
+      )}
       <div className="sc-far" />
       <div className="sc-cloud c1" />
       <div className="sc-cloud c2" />
@@ -336,6 +344,8 @@ export function BattleScene({
             )}
             {b.guard && foeLands && <Callout text="ガード!" start={t.foeHit} k={k} cls="blue" />}
             {b.dodged && foeActs && <Callout text="回避!" start={t.foeHit} k={k} cls="green" />}
+            {b.blocked && <span className="fx-barrier gold" style={{ left: `${meX}%`, ...at(t.foe, k) }} />}
+            {b.blocked && <Callout text="時の砂!" start={t.foeHit} k={k} cls="yellow" />}
             {b.stunned && <Callout text={b.foe === 'charge' ? 'ためを崩した!' : 'ひるんだ!'} start={t.foe} k={k} cls="yellow" />}
             {b.foe === 'heavy' && foeLands && !b.guard && <Callout text="強攻撃!" start={t.foe} k={k} cls="red" />}
             {b.guts && <Callout text="不屈!" start={t.foeHit + 200} k={k} cls="yellow" />}

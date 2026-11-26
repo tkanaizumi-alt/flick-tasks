@@ -870,6 +870,8 @@ export const GEAR_SETS: GearSet[] = [
   { id: 'genesis', name: '創世の装備', pieces: ['創世の冠', '創世の鎧', '創世の靴', '創世の剣'], atk: 0.12, hp: 0.06 },
   { id: 'overlord', name: '覇王の装備', pieces: ['覇王の兜', '覇王の鎧', '覇王の具足', '覇王の槍'], hp: 0.12, guard: 0.92 },
   { id: 'rainbow', name: '虹の装備', pieces: ['虹のティアラ', '虹の羽衣', '虹の翼靴', '虹の聖剣'], crit: 8, critDmg: 0.3 },
+  // 時の迷宮でしか出ない装備 (shared/labyrinth.ts の TIME_GEAR)
+  { id: 'time', name: '時の装備', pieces: ['時の冠', '時の衣', '時の靴', '時の剣'], atk: 0.08, hp: 0.08, crit: 5 },
 ]
 /** 装備の名前 → シリーズ (戦闘のたびに引くので表にしておく。季節のセットが後から足されたら作り直す) */
 let setIndex: { size: number; map: Map<string, GearSet> } | null = null

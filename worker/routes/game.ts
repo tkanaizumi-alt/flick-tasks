@@ -2,6 +2,7 @@
 import { addStat, equipSet, claimAllMissions, claimMission,equipItem, fight, getMissions, getPlayer, learnSkill, openChest, resetBuild, sellItem, setJob, setSkin, setTitle, setPet, enhanceItem, mergeAll, buyShop, buySkin, evolvePet, rerollItem, reforgeItem } from '../game'
 import { claimCodex, claimCoop, codexState, coopState } from '../coop'
 import { activeTurn, actTurn, startTurn, type TurnKind } from '../turn'
+import { labAct, labPick, labStart, labState } from '../labyrinth'
 import type { TurnAction } from '../../shared/turn'
 import { claimRaid, lastWeekMvp, raidState } from '../raid'
 import { eventBossState, fightEventBoss, rematch, rematchState, spar, sparList } from '../arena'
@@ -63,6 +64,23 @@ game.post('/battle/turn', async (c) => {
 game.post('/battle/turn/:id', async (c) => {
   const { action } = await c.req.json<{ action?: TurnAction }>().catch(() => ({}) as { action?: TurnAction })
   const r = await actTurn(c.env, c.get('user').id, c.req.param('id'), action ?? ('' as TurnAction))
+  return 'error' in r ? c.json({ error: r.error }, 400) : c.json(r)
+})
+
+/** 時の迷宮: 入口のようす / 入る / 1 ターン進める / 強化カード・宝箱を選ぶ */
+game.get('/labyrinth', async (c) => c.json(await labState(c.env, c.get('user').id)))
+game.post('/labyrinth/start', async (c) => {
+  const r = await labStart(c.env, c.get('user').id)
+  return 'error' in r ? c.json({ error: r.error }, 400) : c.json(r)
+})
+game.post('/labyrinth/act', async (c) => {
+  const { action } = await c.req.json<{ action?: TurnAction }>().catch(() => ({}) as { action?: TurnAction })
+  const r = await labAct(c.env, c.get('user').id, action ?? ('' as TurnAction))
+  return 'error' in r ? c.json({ error: r.error }, 400) : c.json(r)
+})
+game.post('/labyrinth/pick', async (c) => {
+  const { choice } = await c.req.json<{ choice?: string }>().catch(() => ({}) as { choice?: string })
+  const r = await labPick(c.env, c.get('user').id, String(choice ?? ''))
   return 'error' in r ? c.json({ error: r.error }, 400) : c.json(r)
 })
 

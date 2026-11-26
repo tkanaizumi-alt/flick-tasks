@@ -1,0 +1,133 @@
+/* ---------- 時の迷宮 ---------- */
+/* 入口のパネル */
+.lab-panel { position: relative; overflow: hidden; }
+.lab-panel-bg {
+  position: absolute; right: -40px; top: -40px; width: 170px; height: 170px; border-radius: 50%; pointer-events: none; opacity: 0.16;
+  background: repeating-conic-gradient(from 0deg, #7b2cff 0 2deg, transparent 2deg 30deg);
+  animation: lab-spin 60s linear infinite;
+}
+@keyframes lab-spin { to { transform: rotate(360deg); } }
+.lab-lead { font-size: 12.5px; color: var(--ink-2); margin: 2px 0 10px; }
+.lab-tasks { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; margin-bottom: 10px; }
+.lab-tasks b { color: #7b2cff; }
+.lab-tasks-bar { height: 6px; border-radius: 3px; background: rgba(20, 28, 48, 0.07); overflow: hidden; }
+.lab-tasks-bar span { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, #a65bff, #ff5fa2); transition: transform 0.4s ease; }
+.lab-go { width: 100%; }
+.pill-btn.lab-go { background: linear-gradient(135deg, #7b2cff, #e8467c); color: #fff; box-shadow: 0 8px 18px -10px rgba(123, 44, 255, 0.9); }
+.lab-done { font-size: 13px; font-weight: 800; padding: 10px 12px; border-radius: 14px; background: rgba(20, 28, 48, 0.05); color: var(--ink-2); }
+.lab-done.win { background: linear-gradient(135deg, rgba(255, 212, 59, 0.2), rgba(166, 91, 255, 0.15)); color: #7b2cff; }
+.lab-today { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.lab-today li { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 10px; background: rgba(20, 28, 48, 0.05); color: var(--ink-2); }
+.lab-today li.win { background: rgba(255, 212, 59, 0.22); color: #b07800; }
+.lab-today li.lose { opacity: 0.7; }
+.lab-count { font-size: 11px; margin-top: 6px; }
+
+/* 迷宮の中 */
+.lab-modal { min-height: 300px; }
+.lab-head { margin: 4px 0 12px; display: flex; flex-direction: column; gap: 8px; padding-top: 18px; }
+.lab-path { display: flex; align-items: center; justify-content: center; gap: 0; }
+.lab-node {
+  position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 15px;
+  background: rgba(20, 28, 48, 0.06); color: var(--ink-3); flex: none;
+}
+.lab-node small { position: absolute; top: 40px; font-size: 9.5px; font-weight: 800; white-space: nowrap; color: var(--ink-3); }
+.lab-node + .lab-node { margin-left: 48px; }
+.lab-node + .lab-node::before { content: ''; position: absolute; right: 100%; top: 50%; width: 48px; height: 3px; margin-top: -1.5px; background: rgba(20, 28, 48, 0.1); }
+.lab-node.done { background: linear-gradient(135deg, #a65bff, #7b2cff); color: #fff; }
+.lab-node.done + .lab-node::before { background: #a65bff; }
+.lab-node.here { background: #fff; color: #7b2cff; box-shadow: 0 0 0 3px #a65bff, 0 0 18px rgba(166, 91, 255, 0.6); animation: lab-pulse 1.4s ease-in-out infinite; }
+.lab-node.boss { font-size: 18px; }
+@keyframes lab-pulse { 50% { box-shadow: 0 0 0 3px #a65bff, 0 0 4px rgba(166, 91, 255, 0.2); } }
+.lab-boons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin-top: 14px; font-size: 12px; min-height: 26px; }
+.lab-boon { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 10px; font-size: 13px; font-weight: 700; background: rgba(20, 28, 48, 0.05); }
+.lab-boon.r-rare { background: rgba(59, 130, 246, 0.13); }
+.lab-boon.r-epic { background: linear-gradient(135deg, rgba(255, 212, 59, 0.3), rgba(232, 70, 124, 0.2)); }
+.lab-gold { margin-left: 6px; font-weight: 800; color: #b07800; }
+.lab-title { font-size: 16px; font-weight: 900; margin: 4px 0 10px; }
+
+/* 階の入口: 扉が左右に開いて敵が現れる */
+.lab-gate-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.lab-gate-wrap .hp { width: 100%; }
+.lab-gate {
+  position: relative; width: 100%; height: 170px; border-radius: 20px; overflow: hidden; perspective: 600px;
+  background: radial-gradient(circle at 50% 40%, #5b3fa6, #1b1040 75%);
+}
+.lab-gate.boss { background: radial-gradient(circle at 50% 40%, #a8326a, #2a0b26 75%); }
+.lab-gate-light { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(255, 230, 160, 0.55), transparent 55%); opacity: 0; animation: lab-light 1s ease 0.5s forwards; }
+@keyframes lab-light { to { opacity: 1; } }
+.lab-foe { position: absolute; inset: 0; display: grid; place-items: center; }
+.lab-foe-icon { font-size: 84px; line-height: 1; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.45)); opacity: 0; transform: scale(0.4); animation: lab-foe-in 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) 0.75s forwards, lab-float 2.4s ease-in-out 1.4s infinite; }
+.lab-gate.boss .lab-foe-icon { font-size: 100px; }
+@keyframes lab-foe-in { to { opacity: 1; transform: scale(1); } }
+@keyframes lab-float { 50% { transform: translateY(-6px); } }
+.lab-door {
+  position: absolute; top: 0; bottom: 0; width: 50%; z-index: 2;
+  background: repeating-linear-gradient(90deg, #3a2a1a 0 14px, #4a3522 14px 28px); box-shadow: inset 0 0 0 3px #6b4a2a, inset 0 0 30px rgba(0, 0, 0, 0.5);
+}
+.lab-door::after { content: ''; position: absolute; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: #e0b34a; box-shadow: 0 0 6px #e0b34a; }
+.lab-door.l { left: 0; transform-origin: left center; animation: lab-door-l 0.9s cubic-bezier(0.6, 0, 0.3, 1) 0.35s forwards; }
+.lab-door.l::after { right: 10px; }
+.lab-door.r { right: 0; transform-origin: right center; animation: lab-door-r 0.9s cubic-bezier(0.6, 0, 0.3, 1) 0.35s forwards; }
+.lab-door.r::after { left: 10px; }
+@keyframes lab-door-l { to { transform: rotateY(-100deg); opacity: 0.2; } }
+@keyframes lab-door-r { to { transform: rotateY(100deg); opacity: 0.2; } }
+.lab-floor-tag { position: absolute; z-index: 3; left: 12px; top: 10px; font-size: 12px; font-weight: 900; color: #fff; padding: 3px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); }
+.lab-foe-name { font-size: 18px; font-weight: 900; margin-top: 8px; }
+.lab-foe-trait { font-size: 12.5px; font-weight: 700; color: #7b2cff; }
+.lab-foe-stats { font-size: 12px; margin-bottom: 4px; }
+.lab-carry { font-size: 11.5px; margin: 2px 0 10px; }
+
+/* 強化カード: めくれて出てくる */
+.lab-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; perspective: 800px; }
+.lab-card {
+  --rc: #8a94a6; position: relative; border: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 18px; padding: 12px 6px 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 170px; text-align: center;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.8)); box-shadow: inset 0 0 0 2px var(--rc), 0 6px 14px -8px rgba(20, 28, 48, 0.4);
+  transition: transform 0.25s ease, opacity 0.25s ease, box-shadow 0.25s ease;
+}
+.lab-card.r-rare { --rc: #3b82f6; }
+.lab-card.r-epic { --rc: #e8467c; background: linear-gradient(180deg, #fff8e1, #ffe3f0); box-shadow: inset 0 0 0 2px var(--rc), 0 0 18px -4px rgba(232, 70, 124, 0.6); }
+.lab-card:hover:not(:disabled) { transform: translateY(-4px); }
+.lab-card.picked { transform: scale(1.08) translateY(-6px); box-shadow: inset 0 0 0 3px var(--rc), 0 0 28px rgba(255, 212, 59, 0.9); }
+.lab-card.faded { opacity: 0.3; transform: scale(0.94); }
+.lab-card-rarity { font-size: 9.5px; font-weight: 900; color: var(--rc); letter-spacing: 1px; }
+.lab-card-icon { font-size: 36px; line-height: 1.1; }
+.lab-card-name { font-size: 12.5px; }
+.lab-card-desc { font-size: 11px; color: var(--ink-2); line-height: 1.35; }
+.lab-card-stack { position: absolute; bottom: 6px; font-size: 9px; font-weight: 800; color: var(--ink-3); }
+
+/* 宝箱 */
+.lab-chest { position: relative; }
+.lab-chests { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lab-box { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 30px 4px 8px; border-radius: 16px; background: rgba(255, 212, 59, 0.12); transition: opacity 0.25s, transform 0.25s; }
+.lab-box .item-card { width: 100%; }
+.lab-box-lid { position: absolute; top: 2px; font-size: 22px; animation: lab-lid 0.7s ease 0.6s both; }
+@keyframes lab-lid { 0% { transform: translateY(14px) scale(1.4); } 40% { transform: translateY(-6px) rotate(-12deg) scale(1.2); } to { transform: none; } }
+.lab-box.picked { transform: scale(1.06); box-shadow: 0 0 24px rgba(255, 212, 59, 0.9); }
+.lab-box.faded { opacity: 0.35; }
+
+/* 結果 */
+.lab-end { position: relative; text-align: center; padding: 6px 0; }
+.lab-end-title { font-size: 22px; font-weight: 900; margin: 6px 0 10px; }
+.lab-end-title.win .grad { background: linear-gradient(90deg, #7b2cff, #e8467c, #ff922b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lab-end-title.lose { color: var(--ink-2); }
+.lab-end-boons { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 12px; }
+.lab-after { text-align: center; font-size: 14px; margin: 10px 0 6px; }
+.lab-after .win { color: #7b2cff; }
+.lab-after .lose { color: var(--ink-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-panel-bg, .lab-node.here, .lab-foe-icon { animation: none !important; opacity: 1; transform: none; }
+  .lab-door { display: none; }
+}
+
+/* ダークモード */
+:root[data-theme='dark'] .lab-card { background: linear-gradient(180deg, hsla(0, 0%, 16%, 1), hsla(0, 0%, 12%, 1)); }
+:root[data-theme='dark'] .lab-card.r-epic { background: linear-gradient(180deg, hsla(40, 30%, 16%, 1), hsla(330, 30%, 14%, 1)); }
+:root[data-theme='dark'] .lab-node.here { background: hsla(0, 0%, 14%, 1); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .lab-card { background: linear-gradient(180deg, hsla(0, 0%, 16%, 1), hsla(0, 0%, 12%, 1)); }
+  :root:not([data-theme='light']) .lab-card.r-epic { background: linear-gradient(180deg, hsla(40, 30%, 16%, 1), hsla(330, 30%, 14%, 1)); }
+  :root:not([data-theme='light']) .lab-node.here { background: hsla(0, 0%, 14%, 1); }
+}
+.lab-box .pill-btn { padding: 0 8px; font-size: 11.5px; white-space: nowrap; height: 30px; }

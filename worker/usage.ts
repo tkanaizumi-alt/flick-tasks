@@ -48,6 +48,7 @@ const ROUTES: [string, RegExp, string][] = [
   ['POST', /^\/spar\/[^/]+$/, 'spar'],
   ['POST', /^\/event\/boss$/, 'event_boss'],
   ['POST', /^\/rematch\/\d+$/, 'rematch'],
+  ['POST', /^\/labyrinth\/start$/, 'labyrinth'],
 ]
 
 export function featureOf(method: string, path: string) {

@@ -228,6 +228,31 @@ async function run(label, viewport) {
     return scene === 1 && used
   })
 
+  await step('時の迷宮: 入って扉の先の敵と戦い、あとで続けられる', async () => {
+    await dismiss()
+    await page.getByTestId('nav-game').click()
+    await page.getByTestId('adv-battle').click()
+    await page.getByTestId('labyrinth').waitFor()
+    // 今日もう終わっていれば、入口の表示だけ確かめる
+    if (await page.locator('[data-testid="lab-cleared"], [data-testid="lab-lost"]').count()) return true
+    if (await page.getByTestId('lab-start').count()) await page.getByTestId('lab-start').click()
+    else await page.getByTestId('lab-resume').click()
+    await page.getByTestId('lab-modal').waitFor()
+    // 扉の場面なら挑む
+    if (await page.getByTestId('lab-enter').isVisible().catch(() => false)) await page.getByTestId('lab-enter').click()
+    const attack = page.getByTestId('tb-attack')
+    if (await attack.isVisible().catch(() => false)) {
+      await attack.click()
+      await page.getByTestId('tb-log').filter({ hasText: 'ターン' }).waitFor({ timeout: 8000 })
+    }
+    // 閉じても続きから
+    const later = page.getByTestId('tb-later')
+    if (await later.isVisible().catch(() => false)) await later.click()
+    else await page.keyboard.press('Escape')
+    await page.getByTestId('lab-modal').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {})
+    return (await page.locator('[data-testid="lab-resume"], [data-testid="lab-cleared"], [data-testid="lab-lost"]').count()) > 0
+  })
+
   await step('地図から過去のボスを選んで再戦', async () => {
     const st = await (await page.request.get(`${base}/api/rematch`)).json()
     const picks = page.getByTestId('rematch-pick')
