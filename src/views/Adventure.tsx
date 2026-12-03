@@ -44,13 +44,15 @@ import { CodexPanel, CoopPanel, SetSummary } from '../components/Collection'
 import { LabyrinthPanel } from '../components/Labyrinth'
 
 import type { BattleMode } from '../components/BattleModal'
-import { EVENT_SKINS, REMATCH_DAILY, bulkMergePlan, hasEventSkin, materialsFor, rematchGold } from '../../shared/extras'
+import { DEFAULT_MERGE, EVENT_SKINS, REMATCH_DAILY, bulkMergePlan, type MergeOptions, hasEventSkin, materialsFor, rematchGold } from '../../shared/extras'
 
 type Tab = 'battle' | 'loot' | 'mission' | 'train' | 'achieve'
 
 /** 持ち物の並び順: 新しい順 / レア度順 (同じなら強化の高い順) / 部位順 (頭・胴体・靴・武器、その中はレア度順) */
 type InvSort = 'new' | 'rarity' | 'slot'
 const INV_SORT_KEY = 'flick.sort.items'
+/** 一括合成の条件 (この端末に残す) */
+const MERGE_KEY = 'flick.merge.opts'
 const INV_SORTS: { key: InvSort; label: string }[] = [
   { key: 'new', label: '新しい順' },
   { key: 'rarity', label: 'レア度順' },
@@ -121,6 +123,13 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
   const [reveal, setReveal] = useState<Item | null>(null)
   const [revealMany, setRevealMany] = useState<Item[] | null>(null)
   const [merging, setMerging] = useState(false)
+  const [mergeOpts, setMergeOptsState] = useState<MergeOptions>(() => ({ ...DEFAULT_MERGE, ...store.get<Partial<MergeOptions>>(MERGE_KEY, {}) }))
+  const setMergeOpts = (patch: Partial<MergeOptions>) =>
+    setMergeOptsState((o) => {
+      const next = { ...o, ...patch }
+      store.set(MERGE_KEY, next)
+      return next
+    })
   const [openItem, setOpenItem] = useState<Item | null>(null)
   const [missions, setMissions] = useState<Mission[]>([])
   const [confirmReset, setConfirmReset] = useState(false)
@@ -135,7 +144,7 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
   }
   const items = useMemo(() => [...player.items].sort(INV_CMP[invSort]), [player.items, invSort])
   // 一括合成でできること (同じ部位・同じレア度の装備どうし)
-  const mergePlan = useMemo(() => bulkMergePlan(player.items, Object.values(player.equipped) as string[]), [player.items, player.equipped])
+  const mergePlan = useMemo(() => bulkMergePlan(player.items, Object.values(player.equipped) as string[], mergeOpts), [player.items, player.equipped, mergeOpts])
   const sp = spInfo(player)
   const achievedIds = useMemo(() => (player.achievements ?? []).map((a) => a.id), [player.achievements])
   const eff = effectiveStats(player)
@@ -434,16 +443,54 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
             <div className="panel-head">
               <h2>持ち物</h2>
               <span className="inv-head">
-                {mergePlan.length > 0 && (
-                  <button className="pill-btn ghost small" disabled={busy} onClick={() => setMerging(true)} data-testid="merge-all" title="同じ部位・同じレア度の装備をまとめて合成します">
-                    ⚒️ 一括合成
-                  </button>
-                )}
                 <span className="muted">
                   {player.items.length}/{invMax(player)}
                 </span>
               </span>
             </div>
+            {player.items.length > 1 && (
+              <div className="merge-opts" data-testid="merge-opts">
+                <button
+                  className="pill-btn ghost small"
+                  disabled={busy || !mergePlan.length}
+                  onClick={() => setMerging(true)}
+                  data-testid="merge-all"
+                  title={mergePlan.length ? '同じ部位の装備をまとめて合成します' : '今の条件で合成できる装備はありません'}
+                >
+                  ⚒️ 一括合成{mergePlan.length ? `（${mergePlan.length}）` : ''}
+                </button>
+                <button
+                  className={`sort-btn ${mergeOpts.effects ? 'on' : ''}`}
+                  role="switch"
+                  aria-checked={mergeOpts.effects}
+                  onClick={() => setMergeOpts({ effects: !mergeOpts.effects })}
+                  data-testid="merge-opt-effects"
+                  title="✦ 特殊効果のある装備も素材にする"
+                >
+                  ✦付きも素材に
+                </button>
+                <button
+                  className={`sort-btn ${mergeOpts.lowerMax ? 'on' : ''}`}
+                  role="switch"
+                  aria-checked={mergeOpts.lowerMax}
+                  onClick={() => setMergeOpts({ lowerMax: !mergeOpts.lowerMax })}
+                  data-testid="merge-opt-lower"
+                  title="1つ下のレア度の+10の装備も素材にする（1段階ぶん）"
+                >
+                  下のレア度の+10も
+                </button>
+                <label className="merge-rarity">
+                  <span className="muted">レア度</span>
+                  <select value={mergeOpts.maxRarity} onChange={(e) => setMergeOpts({ maxRarity: e.target.value as MergeOptions['maxRarity'] })} data-testid="merge-opt-rarity">
+                    {(['N', 'R', 'SR', 'SSR', 'UR'] as const).map((r) => (
+                      <option key={r} value={r}>
+                        {r === 'N' ? 'Nだけ' : `N〜${r}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
             {player.items.length > 1 && (
               <div className="sort-row inv-sort" role="radiogroup" aria-label="持ち物の並び順" data-testid="inv-sort">
                 {INV_SORTS.map((s) => (
@@ -815,10 +862,11 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
         {merging && mergePlan.length > 0 && (
           <MergeSheet
             plan={mergePlan}
+            opts={mergeOpts}
             busy={busy}
             onClose={() => setMerging(false)}
             onMerge={async () => {
-              const r = await run(() => api.mergeAll())
+              const r = await run(() => api.mergeAll(mergeOpts))
               if (!r) return
               setMerging(false)
               toast(`${r.merged}個の装備を強化しました（素材 ${r.used}個）`)

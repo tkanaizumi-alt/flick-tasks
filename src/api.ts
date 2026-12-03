@@ -4,6 +4,7 @@ import type { AchievementDef, AchievementStats } from '../shared/achievements'
 import type { ClientFeature } from '../shared/usage'
 import type { TbState, TurnAction } from '../shared/turn'
 import type { LabInfo, LabRunView } from '../shared/labyrinth'
+import type { MergeOptions } from '../shared/extras'
 
 export interface XpChange {
   amount: number
@@ -46,7 +47,7 @@ export const api = {
     req<{ task: Task; xp: XpChange | null }>(`/api/tasks/${id}`, { method: 'PATCH', json: patch }),
   player: () => req<{ player: PlayerState; stats?: AchievementStats; unlocked?: AchievementDef[] }>('/api/player'),
   setPet: (pet: string | null) => req<{ player: PlayerState }>('/api/player/pet', { method: 'POST', json: { pet } }),
-  mergeAll: () => req<{ player: PlayerState; merged: number; used: number }>('/api/items/merge-all', { method: 'POST', json: {} }),
+  mergeAll: (opts: MergeOptions) => req<{ player: PlayerState; merged: number; used: number }>('/api/items/merge-all', { method: 'POST', json: opts }),
   reforge: (id: string) => req<{ player: PlayerState }>(`/api/items/${id}/reforge`, { method: 'POST', json: {} }),
   reroll: (id: string) => req<{ player: PlayerState; effect: string }>(`/api/items/${id}/reroll`, { method: 'POST', json: {} }),
   evolvePet: (id: string) => req<{ player: PlayerState; level: number }>(`/api/pets/${id}/evolve`, { method: 'POST', json: {} }),

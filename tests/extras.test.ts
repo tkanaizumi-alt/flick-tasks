@@ -210,6 +210,30 @@ describe('装備の一括合成', () => {
     expect(plan[0].target.id).toBe('fx')
     expect(plan[0].materials.map((m) => m.id)).toEqual(['a'])
   })
+  it('条件: ✦ 付きも素材にする', () => {
+    const items = [it_('a', 'N', 3), it_('fx', 'N', 0, 'head', 'first')]
+    expect(bulkMergePlan(items, [], { effects: true, lowerMax: false, maxRarity: 'UR' })[0].materials.map((m) => m.id)).toEqual(['a'])
+    // ✦ 付きは強化先が優先なので、✦ 付きどうしでもう一方を素材にする
+    const two = bulkMergePlan([it_('fx1', 'N', 2, 'head', 'first'), it_('fx2', 'N', 0, 'head', 'wall')], [], { effects: true, lowerMax: false, maxRarity: 'UR' })
+    expect(two[0].target.id).toBe('fx1')
+    expect(two[0].materials.map((m) => m.id)).toEqual(['fx2'])
+  })
+  it('条件: 1 つ下のレア度の +10 も素材にする (1 段階ぶん)', () => {
+    const items = [it_('r', 'R', 2), it_('n10', 'N', 10), it_('n3', 'N', 3)]
+    const off = bulkMergePlan(items, [])
+    expect(off).toEqual([])
+    const on = bulkMergePlan(items, [], { effects: false, lowerMax: true, maxRarity: 'UR' })
+    expect(on).toHaveLength(1)
+    expect(on[0]).toMatchObject({ from: 2, to: 3 })
+    expect(on[0].materials.map((m) => m.id)).toEqual(['n10'])
+    // 装備中の +10 は使わない
+    expect(bulkMergePlan(items, ['n10'], { effects: false, lowerMax: true, maxRarity: 'UR' })).toEqual([])
+  })
+  it('条件: 合成するレア度の上限', () => {
+    const items = [it_('n1', 'N'), it_('n2', 'N'), it_('s1', 'SR'), it_('s2', 'SR')]
+    expect(bulkMergePlan(items, []).map((s) => s.target.rarity).sort()).toEqual(['N', 'SR'])
+    expect(bulkMergePlan(items, [], { effects: false, lowerMax: false, maxRarity: 'R' }).map((s) => s.target.rarity)).toEqual(['N'])
+  })
   it('合成できるものがなければ空', () => {
     expect(bulkMergePlan([it_('a', 'N'), it_('b', 'R'), it_('fx1', 'SR', 0, 'head', 'first'), it_('fx2', 'SR', 0, 'head', 'wall')], [])).toEqual([])
   })

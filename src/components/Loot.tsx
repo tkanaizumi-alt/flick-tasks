@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { m as motion } from 'motion/react'
 import { effectLabel, RARITY_ORDER, RARITY_SELL, REROLL_GOLD, SET_NEED, SLOTS, setEffectLabel, setOf, type Item } from '../../shared/game'
-import { PLUS_MAX, enhanceGold, enhanceTo, higherRarity, lowerRarity, type MergeStep, REFORGE_GOLD, reforgeStats } from '../../shared/extras'
+import { PLUS_MAX, enhanceGold, enhanceTo, higherRarity, lowerRarity, type MergeOptions, type MergeStep, REFORGE_GOLD, reforgeStats } from '../../shared/extras'
 import { GearIcon } from './GearIcon'
 
 const slotLabel = (i: Pick<Item, 'slot'>) => SLOTS.find((s) => s.key === i.slot)?.label ?? ''
@@ -144,7 +144,7 @@ export function ChestRevealMany({ items, onClose }: { items: Item[]; onClose: ()
 }
 
 /** 一括合成の確認: どの装備が何段階上がり、どれが素材として消えるか */
-export function MergeSheet({ plan, busy, onClose, onMerge }: { plan: MergeStep<Item>[]; busy: boolean; onClose: () => void; onMerge: () => void }) {
+export function MergeSheet({ plan, opts, busy, onClose, onMerge }: { plan: MergeStep<Item>[]; opts: MergeOptions; busy: boolean; onClose: () => void; onMerge: () => void }) {
   const used = plan.reduce((a, s) => a + s.materials.length, 0)
   return (
     <>
@@ -162,7 +162,9 @@ export function MergeSheet({ plan, busy, onClose, onMerge }: { plan: MergeStep<I
         </div>
         <h3 className="merge-title">⚒️ 一括合成</h3>
         <p className="muted merge-note">
-          同じ部位・同じレア度の装備をまとめて合成します。{plan.length}個が強くなり、素材の{used}個はなくなります。装備中と ✦ 付きの装備は素材にしません。
+          同じ部位の装備をまとめて合成します（{opts.maxRarity === 'N' ? 'N だけ' : `N〜${opts.maxRarity}`}）。{plan.length}個が強くなり、素材の{used}個はなくなります。装備中の装備は素材にしません。
+          {opts.effects ? <b className="merge-warn"> ✦ 付きの装備も素材になります。</b> : ' ✦ 付きの装備は素材にしません。'}
+          {opts.lowerMax && ' 1つ下のレア度の+10も素材にします（1段階ぶん）。'}
         </p>
         <ul className="merge-list" data-testid="merge-plan">
           {plan.map((s) => (
@@ -172,7 +174,9 @@ export function MergeSheet({ plan, busy, onClose, onMerge }: { plan: MergeStep<I
                 <span className="merge-name">
                   <span className="item-rarity inline">{s.target.rarity}</span> {s.target.name}
                 </span>
-                <span className="muted merge-mats">素材 {s.materials.length}個（{s.materials.map((m) => `${m.name}${m.plus ? `+${m.plus}` : ''}`).join('・')}）</span>
+                <span className="muted merge-mats">
+                  素材 {s.materials.length}個（{s.materials.map((m) => `${m.rarity !== s.target.rarity ? `${m.rarity} ` : ''}${m.effect ? '✦' : ''}${m.name}${m.plus ? `+${m.plus}` : ''}`).join('・')}）
+                </span>
               </span>
               <span className="merge-to">
                 +{s.from} → <b>+{s.to}</b>

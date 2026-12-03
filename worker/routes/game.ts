@@ -1,5 +1,6 @@
 /** 冒険 (ミニゲーム) */
 import { addStat, equipSet, claimAllMissions, claimMission,equipItem, fight, getMissions, getPlayer, learnSkill, openChest, resetBuild, sellItem, setJob, setSkin, setTitle, setPet, enhanceItem, mergeAll, buyShop, buySkin, evolvePet, rerollItem, reforgeItem } from '../game'
+import { DEFAULT_MERGE, type MergeOptions } from '../../shared/extras'
 import { claimCodex, claimCoop, codexState, coopState } from '../coop'
 import { activeTurn, actTurn, startTurn, type TurnKind } from '../turn'
 import { labAct, labPick, labStart, labState } from '../labyrinth'
@@ -91,7 +92,13 @@ game.post('/player/pet', async (c) => {
 
 /** 持ち物の一括合成 (:id のルートより先に置く) */
 game.post('/items/merge-all', async (c) => {
-  const r = await mergeAll(c.env.DB, c.get('user').id)
+  const b = await c.req.json<Partial<MergeOptions>>().catch(() => ({}) as Partial<MergeOptions>)
+  const opts: MergeOptions = {
+    effects: b.effects === true,
+    lowerMax: b.lowerMax === true,
+    maxRarity: (['N', 'R', 'SR', 'SSR', 'UR'] as const).includes(b.maxRarity as never) ? (b.maxRarity as MergeOptions['maxRarity']) : DEFAULT_MERGE.maxRarity,
+  }
+  const r = await mergeAll(c.env.DB, c.get('user').id, opts)
   return 'error' in r ? c.json({ error: r.error }, 400) : c.json(r)
 })
 

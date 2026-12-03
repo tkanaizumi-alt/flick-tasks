@@ -189,18 +189,41 @@ export interface MergeStep<T> {
   to: number
 }
 
+/** 一括合成の条件 (画面で切り替える) */
+export interface MergeOptions {
+  /** ✦ (特殊効果) 付きの装備も素材にする */
+  effects: boolean
+  /** 1 つ下のレア度の +10 も素材にする (1 段階ぶん) */
+  lowerMax: boolean
+  /** 合成するレア度の上限 (これより上のレア度は合成しない) */
+  maxRarity: Rarity
+}
+export const DEFAULT_MERGE: MergeOptions = { effects: false, lowerMax: false, maxRarity: 'UR' }
+
+
 /**
- * 持ち物の一括合成の計画。同じ部位・同じレア度の装備どうしで合成する。
+ * 持ち物の一括合成の計画。同じ部位の装備どうしで合成する。
  * 強化先は「装備中 → ✦付き → 強化の高いもの」の順に選び、素材は強化の低いものから使う。
- * 装備中のものと ✦ (特殊効果) 付きは素材にしない。+10 になったら次の強化先へ
+ * 装備中のものは素材にしない。✦ 付きは opts.effects のときだけ素材にする。
+ * opts.lowerMax なら、同じレア度の素材のあとに 1 つ下のレア度の +10 も使う (今 +10 のものだけ)。
+ * opts.maxRarity より上のレア度は合成しない。+10 になったら次の強化先へ
  */
-export function bulkMergePlan<T extends Pick<Item, 'id' | 'slot' | 'rarity' | 'plus' | 'effect'>>(items: T[], equippedIds: string[]): MergeStep<T>[] {
-  const keep = (i: T) => equippedIds.includes(i.id) || !!i.effect
+export function bulkMergePlan<T extends Pick<Item, 'id' | 'slot' | 'rarity' | 'plus' | 'effect'>>(items: T[], equippedIds: string[], opts: MergeOptions = DEFAULT_MERGE): MergeStep<T>[] {
+  const keep = (i: T) => equippedIds.includes(i.id) || (!opts.effects && !!i.effect)
+  const limit = RARITY_UP.indexOf(opts.maxRarity)
   const groups = new Map<string, T[]>()
   for (const i of items) groups.set(`${i.slot}:${i.rarity}`, [...(groups.get(`${i.slot}:${i.rarity}`) ?? []), i])
   const plan: MergeStep<T>[] = []
-  for (const group of groups.values()) {
-    if (group.length < 2) continue
+  // 素材・強化先に使ったもの (下のレア度から順に見ていく)
+  const used = new Set<string>()
+  const sorted = [...groups.values()].sort((x, y) => RARITY_UP.indexOf(x[0].rarity) - RARITY_UP.indexOf(y[0].rarity))
+  for (const group of sorted) {
+    const rarity = group[0].rarity
+    if (RARITY_UP.indexOf(rarity) > limit) continue
+    const lower = lowerRarity(rarity)
+    // 1 つ下のレア度の +10 (別のグループの装備)
+    const extra = opts.lowerMax && lower ? items.filter((i) => i.slot === group[0].slot && i.rarity === lower && (i.plus ?? 0) >= PLUS_MAX && !keep(i)) : []
+    if (group.length < 2 && !extra.length) continue
     // 強化先にしたい順
     const order = [...group].sort(
       (a, b) =>
@@ -208,12 +231,13 @@ export function bulkMergePlan<T extends Pick<Item, 'id' | 'slot' | 'rarity' | 'p
         Number(!!b.effect) - Number(!!a.effect) ||
         (b.plus ?? 0) - (a.plus ?? 0),
     )
-    // 素材にできるもの (強化の低いものから使う)
-    const mats = order.filter((i) => !keep(i)).reverse()
-    const used = new Set<string>()
+    // 素材にできるもの: 同じレア度 (強化の低いものから。もう +10 のものは使わない)、そのあとに下のレア度の +10
+    const mats = [...order.filter((i) => !keep(i) && (i.plus ?? 0) < PLUS_MAX).reverse(), ...extra]
     for (const target of order) {
       if (used.has(target.id)) continue
       let plus = target.plus ?? 0
+      // もう +10 のものは強化先にならない (上のレア度の素材に回せるよう、使ったことにしない)
+      if (plus >= PLUS_MAX) continue
       const take: T[] = []
       while (plus < PLUS_MAX) {
         const m = mats.find((x) => !used.has(x.id) && x.id !== target.id)
@@ -224,7 +248,7 @@ export function bulkMergePlan<T extends Pick<Item, 'id' | 'slot' | 'rarity' | 'p
       }
       used.add(target.id)
       if (take.length) plan.push({ target, materials: take, from: target.plus ?? 0, to: plus })
-      if (!mats.some((x) => !used.has(x.id))) break
+      if (!mats.some((x) => !used.has(x.id) && x.id !== target.id)) break
     }
   }
   return plan

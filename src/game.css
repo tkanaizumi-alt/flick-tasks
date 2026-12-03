@@ -262,3 +262,10 @@
 .tb-act.skill.ready small { color: #e8590c; font-weight: 800; }
 .tb-act:active:not(:disabled) { transform: scale(0.95); }
 .turn-battle .battle-turn { min-height: 32px; line-height: 1.4; }
+
+/* 一括合成の条件 (ボタンの横で切り替える) */
+.merge-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.merge-opts .pill-btn { height: 28px; }
+.merge-rarity { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.merge-rarity select { height: 26px; border-radius: 13px; border: 0; padding: 0 8px; font: inherit; font-size: 12px; font-weight: 750; background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 0.5px rgba(20, 28, 48, 0.12); color: var(--ink); }
+.merge-warn { color: #e8590c; }

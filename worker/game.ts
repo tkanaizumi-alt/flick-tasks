@@ -35,6 +35,8 @@ import {
   srChestRarity,
   type ShopId,
   REFORGE_GOLD,
+  DEFAULT_MERGE,
+  type MergeOptions,
   reforgeStats,
 } from '../shared/extras'
 import {
@@ -430,9 +432,9 @@ export async function enhanceItem(db: D1Database, userId: string, itemId: string
  * 持ち物の一括合成。計画はサーバーで今の持ち物から作り直す (画面の確認と同じ bulkMergePlan)。
  * 強化先は強化前の段階が変わっていないときだけ更新し、素材はその強化先が更新できたときだけ消す。書き込みは 1 回の batch
  */
-export async function mergeAll(db: D1Database, userId: string) {
+export async function mergeAll(db: D1Database, userId: string, opts: MergeOptions = DEFAULT_MERGE) {
   const p = await getPlayer(db, userId)
-  const plan = bulkMergePlan(p.items, Object.values(p.equipped) as string[])
+  const plan = bulkMergePlan(p.items, Object.values(p.equipped) as string[], opts)
   if (!plan.length) return { error: '合成できる装備がありません' }
   const stmts: D1PreparedStatement[] = []
   for (const s of plan) {
