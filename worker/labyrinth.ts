@@ -21,6 +21,11 @@ import {
   labOptions,
   labStats,
   labTaskHp,
+  runMods,
+  activeCombos,
+  boonsAfterPick,
+  LAB_SLOTS,
+  LAB_SKIP_HEAL,
   type LabInfo,
   type LabRunView,
   type LabStatus,
@@ -61,7 +66,7 @@ function floorSetup(r: Row) {
   const snap = JSON.parse(r.snapshot) as BattleStats
   const boons = list(r.boons)
   const stats = labStats(snap, boons, r.tasks)
-  const enemy = labEnemy(r.seed, r.floor)
+  const enemy = labEnemy(snap, r.seed, r.floor)
   const opts = labOptions(r.seed, r.floor, boons, r.hp, r.potions)
   return { stats, enemy, opts, boons }
 }
@@ -96,6 +101,10 @@ function view(r: Row, best = 0): LabRunView {
   }
 }
 
+/** 見つけたコンボ */
+const foundOf = async (db: D1Database, me: string) =>
+  (await db.prepare('SELECT combo_id FROM lab_combos WHERE user_id = ?').bind(me).all<{ combo_id: string }>()).results.map((r) => r.combo_id)
+
 /** 迷宮の最高記録 (突破した階) */
 const bestOf = async (db: D1Database, me: string) => (await db.prepare('SELECT lab_best FROM players WHERE user_id = ?').bind(me).first<{ lab_best: number }>())?.lab_best ?? 0
 
@@ -118,6 +127,7 @@ export async function labState(env: Env, me: string): Promise<LabInfo> {
   ])
   const best = bests.results.find((b) => b.user_id === me)?.lab_best ?? 0
   return {
+    combos: await foundOf(db, me),
     run: row ? view(row, best) : null,
     tasksToday: tasks,
     hpBonus: labTaskHp(tasks),
@@ -201,30 +211,43 @@ export async function labAct(env: Env, me: string, action: TurnAction) {
  * 強化カードを選んで次の階へ / ボスの宝箱から 1 つ選んで次の階へ。
  * choice: 強化カードの ID、または宝箱の番号 ('0'〜'2')。持ち物がいっぱいなら 'gold' で💰にかえられる
  */
-export async function labPick(env: Env, me: string, choice: string) {
+export async function labPick(env: Env, me: string, choice: string, discard?: number | null) {
   const db = env.DB
   const row = await todayRow(db, me)
   if (!row) return { error: '今日の時の迷宮に入っていません' }
   const now = Date.now()
   if (row.status === 'choose') {
     const boons = list(row.boons)
-    if (!boonOffers(row.seed, row.floor, boons).includes(choice)) return { error: 'そのカードは選べません' }
-    const b = BOON_MAP[choice]
-    const nextBoons = [...boons, choice]
+    const skip = choice === 'skip'
+    if (!skip && !boonOffers(row.seed, row.floor, boons).includes(choice)) return { error: 'そのカードは選べません' }
+    // 持てるのは LAB_SLOTS 枚まで。いっぱいなら入れ替える (discard) か、取らずに回復 (skip)
+    const nextBoons = boonsAfterPick(boons, choice, skip ? null : discard)
+    if (!nextBoons) return { error: `カードは${LAB_SLOTS}枚までです。入れ替えるカードを選ぶか、取らずに進んでください` }
+    const b = skip ? null : BOON_MAP[choice]
     const snap = JSON.parse(row.snapshot) as BattleStats
     const max = effectiveStats(labStats(snap, nextBoons, row.tasks)).hp
-    const hp = Math.min(max, row.hp + Math.round(max * (b.healNow ?? 0)))
-    const potions = row.potions + (b.potions ?? 0)
-    const upd = await db
-      .prepare("UPDATE labyrinth_runs SET boons = ?, floor = floor + 1, hp = ?, potions = ?, actions = '', status = 'battle', updated_at = ? WHERE id = ? AND status = 'choose' AND boons = ?")
-      .bind(nextBoons.join(','), hp, potions, now, row.id, row.boons)
-      .run()
-    if (!upd.meta.changes) return { error: 'もう一度お試しください' }
-    return { run: view((await todayRow(db, me))!, await bestOf(db, me)) }
+    // カードの回復 (取らなければ回復)、巻き戻し (次の階に進むたびに回復)
+    const heal = (skip ? LAB_SKIP_HEAL : (b?.healNow ?? 0)) + runMods(nextBoons).rewind
+    const hp = Math.min(max, row.hp + Math.round(max * heal))
+    const potions = row.potions + (b?.potions ?? 0)
+    // 新しくそろったコンボは発見として残す
+    const before = new Set(activeCombos(boons).map((c) => c.id))
+    const found = activeCombos(nextBoons).filter((c) => !before.has(c.id)).map((c) => c.id)
+    const upd = await db.batch([
+      db
+        .prepare("UPDATE labyrinth_runs SET boons = ?, floor = floor + 1, hp = ?, potions = ?, actions = '', status = 'battle', updated_at = ? WHERE id = ? AND status = 'choose' AND boons = ?")
+        .bind(nextBoons.join(','), hp, potions, now, row.id, row.boons),
+      ...found.map((id) => db.prepare('INSERT OR IGNORE INTO lab_combos (user_id, combo_id, found_at) VALUES (?, ?, ?)').bind(me, id, now)),
+    ])
+    if (!upd[0].meta.changes) return { error: 'もう一度お試しください' }
+    return { run: view((await todayRow(db, me))!, await bestOf(db, me)), combos: found, found: await foundOf(db, me) }
   }
   if (row.status === 'chest') {
     const p = await getPlayer(db, me)
     const items = labChest(row.seed, row.stage, row.floor)
+    // 巻き戻し: 次の階に進むときに回復
+    const maxHp = effectiveStats(labStats(JSON.parse(row.snapshot) as BattleStats, list(row.boons), row.tasks)).hp
+    const rewound = Math.min(maxHp, row.hp + Math.round(maxHp * runMods(list(row.boons)).rewind))
     const stmts: D1PreparedStatement[] = []
     // この迷宮で手に入れたもの (宝箱ごとに足していく)
     const prev = (row.reward ? JSON.parse(row.reward) : {}) as { items?: unknown[]; gold?: number }
@@ -243,8 +266,8 @@ export async function labPick(env: Env, me: string, choice: string) {
     }
     // 宝箱を開けるのは 1 回だけ (先に状態を変えられたときだけ中身を入れる)。開けたら次の階へ
     const upd = await db
-      .prepare("UPDATE labyrinth_runs SET status = 'battle', floor = floor + 1, actions = '', reward = ?, updated_at = ? WHERE id = ? AND status = 'chest' AND floor = ?")
-      .bind(JSON.stringify(reward), now, row.id, row.floor)
+      .prepare("UPDATE labyrinth_runs SET status = 'battle', floor = floor + 1, hp = ?, actions = '', reward = ?, updated_at = ? WHERE id = ? AND status = 'chest' AND floor = ?")
+      .bind(rewound, JSON.stringify(reward), now, row.id, row.floor)
       .run()
     if (!upd.meta.changes) return { error: 'もう一度お試しください' }
     await db.batch([...stmts, logActivity(db, me, 'labyrinth', `⏳ 時の迷宮 ${row.floor}階のボスを撃破`), track(db, me, 'labyrinth_boss', choice === 'gold' ? labFloorGold(row.floor, list(row.boons)) : 0)])

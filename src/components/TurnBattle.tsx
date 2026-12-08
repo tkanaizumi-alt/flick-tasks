@@ -283,7 +283,7 @@ export function TurnBattleModal({
                 </div>
               ) : !s.win ? (
                 <div className="result-sub" data-testid="battle-advice">
-                  💡 {s.turns.length >= 30 ? '時間切れ。攻撃が足りません' : battleAdvice({ win: false, turns: s.turns, maxHp: s.maxHp, enemy: s.enemy })}
+                  💡 {s.turns.length >= 30 && s.enemyHp > 0 && s.hp > 0 ? '時間切れ。攻撃が足りません' : battleAdvice({ win: false, turns: s.turns, maxHp: s.maxHp, enemy: s.enemy })}
                 </div>
               ) : null}
               <button className="pill-btn primary" onClick={onClose} data-testid="battle-close">

@@ -245,8 +245,9 @@ async function run(label, viewport) {
       await attack.click()
       await page.getByTestId('tb-log').filter({ hasText: 'ターン' }).waitFor({ timeout: 8000 })
     }
-    // 閉じても続きから
-    const later = page.getByTestId('tb-later')
+    // 閉じても続きから (バトル中・カードを選ぶ画面・宝箱のどこからでも)
+    await page.waitForTimeout(2500)
+    const later = page.locator('[data-testid="tb-later"], [data-testid="lab-later"]').first()
     if (await later.isVisible().catch(() => false)) await later.click()
     else await page.keyboard.press('Escape')
     await page.getByTestId('lab-modal').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {})

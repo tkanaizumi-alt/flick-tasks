@@ -151,6 +151,14 @@ export interface TbOptions {
   chargeRate?: number
   /** 敵の体力が半分以下になると、攻撃が ×(1 + enrage) */
   enrage?: number
+  /** 回復薬の効き目の倍率 */
+  potionMult?: number
+  /** 必殺ゲージのたまり方の倍率 */
+  gaugeMult?: number
+  /** 必殺技の威力の倍率 */
+  skillMult?: number
+  /** ターンの上限 (時間切れは負け) */
+  maxTurns?: number
 }
 
 export interface TbState {
@@ -204,7 +212,8 @@ export function canAct(s: Pick<TbState, 'done' | 'gauge' | 'potions'> & Partial<
 /** seed と行動の列から、今の状態を計算する。できない行動は「たたかう」として扱う */
 export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: TurnAction[], opts: TbOptions = {}): TbState {
   const r = rng(seed)
-  const moves = enemyMoves(seed, MAX_TURNS, opts.chargeRate ?? TB_CHARGE_RATE)
+  const maxTurns = opts.maxTurns ?? MAX_TURNS
+  const moves = enemyMoves(seed, maxTurns, opts.chargeRate ?? TB_CHARGE_RATE)
   const s = effectiveStats(p)
   const job = p.job ?? DEFAULT_JOB
   const bonus = p.bonus ?? NO_BONUS
@@ -246,7 +255,7 @@ export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: 
     return hp - before
   }
 
-  const over = () => enemyHp <= 0 || hp <= 0 || turns.length >= MAX_TURNS
+  const over = () => enemyHp <= 0 || hp <= 0 || turns.length >= maxTurns
   for (const want of actions) {
     if (over()) break
     const turn = turns.length + 1
@@ -279,7 +288,7 @@ export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: 
       }
       log.fx = 'slash'
     } else if (action === 'skill') {
-      hitN(special.hits ?? 1, special.mult, special.crit)
+      hitN(special.hits ?? 1, special.mult * (opts.skillMult ?? 1), special.crit)
       if (special.heal) log.potion += restore(special.heal)
       log.tech = special.id
       log.fx = special.fx
@@ -300,9 +309,9 @@ export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: 
       log.fx = tech.fx
     } else if (action === 'heal') {
       potions--
-      log.potion = restore(TB_POTION_HEAL)
+      log.potion = restore(TB_POTION_HEAL * (opts.potionMult ?? 1))
     }
-    gauge = Math.min(TB_GAUGE_MAX, gauge + (tech ? TB_GAIN.tech : TB_GAIN[action as BaseAction]))
+    gauge = Math.min(TB_GAUGE_MAX, gauge + Math.round((tech ? TB_GAIN.tech : TB_GAIN[action as BaseAction]) * (opts.gaugeMult ?? 1)))
     if (fx.lifesteal && dealt > 0) {
       const before = hp
       hp = Math.min(s.hp, hp + Math.round(dealt * fx.lifesteal))
@@ -334,7 +343,7 @@ export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: 
         if (has('barrier') && turn <= 3) taken *= 0.5
         log.taken = Math.max(1, Math.round(taken))
         hp -= log.taken
-        gauge = Math.min(TB_GAUGE_MAX, gauge + TB_GAIN_HIT)
+        gauge = Math.min(TB_GAUGE_MAX, gauge + Math.round(TB_GAIN_HIT * (opts.gaugeMult ?? 1)))
         if (fx.thorns) enemyHp = Math.max(0, enemyHp - Math.round(log.taken * fx.thorns))
         if (has('counter')) enemyHp = Math.max(0, enemyHp - Math.round(log.taken * 0.25))
       }

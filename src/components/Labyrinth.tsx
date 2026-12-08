@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, m as motion } from 'motion/react'
 import type { PlayerState } from '../../shared/game'
-import { BOON_MAP, BOON_RARITY_LABEL, LAB_BOSS_EVERY, LAB_TASK_CAP, LAB_TASK_HP, isBossFloor, type LabInfo, type LabRunView } from '../../shared/labyrinth'
+import { BOON_MAP, BOON_RARITY_LABEL, BOON_TAGS, BOON_TAG_MAP, COMBOS, COMBO_MAP, LAB_SKIP_HEAL, LAB_SLOTS, SYNERGIES, activeCombos, activeSynergies, boonsAfterPick, combosCompletedBy, combosInProgress, tagCounts, LAB_BOSS_EVERY, LAB_TASK_CAP, LAB_TASK_HP, isBossFloor, type LabInfo, type LabRunView } from '../../shared/labyrinth'
 import type { TbState, TurnAction } from '../../shared/turn'
 import { api, HttpError } from '../api'
 import { ItemCard } from './Loot'
@@ -101,12 +101,14 @@ export function LabyrinthPanel({ me, onPlayer, toast }: { me: Me; onPlayer: (p: 
           </ol>
         </div>
       )}
+      <ComboBook found={info.combos} />
       {/* パネルの外 (body) に出す。パネルのすりガラスの中だと、画面いっぱいに広がれないため */}
       {createPortal(
         <AnimatePresence>
           {open && (
             <LabyrinthModal
             run={open}
+            found={info.combos}
             me={me}
             onPlayer={onPlayer}
             toast={toast}
@@ -128,8 +130,11 @@ const phaseOf = (r: LabRunView): Phase =>
   r.status === 'battle' ? (r.battle && r.battle.turns.length > 0 ? 'battle' : 'intro') : r.status === 'choose' ? 'choose' : r.status === 'chest' ? 'chest' : 'end'
 
 /** 迷宮の中 */
-function LabyrinthModal({ run: first, me, onClose, onPlayer, toast }: { run: LabRunView; me: Me; onClose: () => void; onPlayer: (p: PlayerState) => void; toast: (t: string) => void }) {
+function LabyrinthModal({ run: first, found: found0, me, onClose, onPlayer, toast }: { run: LabRunView; found: string[]; me: Me; onClose: () => void; onPlayer: (p: PlayerState) => void; toast: (t: string) => void }) {
   const [run, setRun] = useState(first)
+  const [found, setFound] = useState(found0)
+  // そろったコンボの発表 (少し見せてから次へ)
+  const [newCombos, setNewCombos] = useState<string[] | null>(null)
   const [phase, setPhase] = useState<Phase>(phaseOf(first))
   // バトルの画面は、勝ち負けが決まったあとも最後の演出が終わるまで同じ状態を見せる
   const [battle, setBattle] = useState<TbState | null>(first.battle)
@@ -137,6 +142,13 @@ function LabyrinthModal({ run: first, me, onClose, onPlayer, toast }: { run: Lab
   const [picked, setPicked] = useState<string | null>(null)
   const runRef = useRef(run)
   runRef.current = run
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy && !picked) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy, picked, onClose])
 
   const onAct = async (a: TurnAction) => {
     try {
@@ -154,23 +166,26 @@ function LabyrinthModal({ run: first, me, onClose, onPlayer, toast }: { run: Lab
   const onFinished = () => {
     setTimeout(() => setPhase(phaseOf(runRef.current)), 1300)
   }
-  const pick = async (choice: string) => {
+  const pick = async (choice: string, discard?: number) => {
     if (busy) return
     setBusy(true)
     setPicked(choice)
     try {
-      const r = await api.labPick(choice)
+      const r = await api.labPick(choice, discard)
       if (r.player) onPlayer(r.player)
-      // 選んだカードが光る演出を見せてから次へ
+      if (r.found) setFound(r.found)
+      if (r.combos?.length) setNewCombos(r.combos)
+      // 選んだカードが光る演出 (コンボがそろったら発表) を見せてから次へ
       setTimeout(
         () => {
           setRun(r.run)
           setBattle(r.run.battle)
           setPicked(null)
+          setNewCombos(null)
           setPhase(phaseOf(r.run))
           setBusy(false)
         },
-        choice.length > 1 ? 700 : 900,
+        r.combos?.length ? 2600 : choice.length > 1 ? 700 : 900,
       )
     } catch (e) {
       toast(errText(e))
@@ -212,11 +227,30 @@ function LabyrinthModal({ run: first, me, onClose, onPlayer, toast }: { run: Lab
           />
         ) : (
           <>
-            <LabHeader run={run} />
+            <LabHeader run={run} found={found} />
+            <AnimatePresence>
+              {newCombos && (
+                <motion.div className="lab-combo-pop" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0 }} data-testid="lab-combo-pop">
+                  <div className="lab-combo-pop-title">✨ コンボ発動！</div>
+                  {newCombos.map((id) => (
+                    <div key={id} className="lab-combo-pop-row">
+                      <span className="lab-combo-pop-icon">{COMBO_MAP[id].icon}</span>
+                      <b>{COMBO_MAP[id].name}</b>
+                      <small>{COMBO_MAP[id].desc}</small>
+                    </div>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
             <AnimatePresence mode="wait">
               {phase === 'intro' && <Gate key={`g${run.floor}`} run={run} onEnter={() => setPhase('battle')} onLater={onClose} />}
-              {phase === 'choose' && <Choose key={`c${run.floor}`} run={run} picked={picked} onPick={pick} />}
+              {phase === 'choose' && <Choose key={`c${run.floor}`} run={run} found={found} picked={picked} onPick={pick} />}
               {phase === 'chest' && <Chest key="chest" run={run} picked={picked} onPick={pick} />}
+              {(phase === 'choose' || phase === 'chest') && !picked && (
+                <button className="skip" onClick={onClose} data-testid="lab-later">
+                  あとで続ける（選ぶのは次に開いたときでOK）
+                </button>
+              )}
               {phase === 'end' && <End key="end" run={run} onClose={onClose} />}
             </AnimatePresence>
           </>
@@ -227,7 +261,7 @@ function LabyrinthModal({ run: first, me, onClose, onPlayer, toast }: { run: Lab
 }
 
 /** 上の帯: 今の階・次のボスまで・自己ベスト・取った強化カード・手に入れた💰 */
-function LabHeader({ run }: { run: LabRunView }) {
+function LabHeader({ run, found }: { run: LabRunView; found: string[] }) {
   const toBoss = LAB_BOSS_EVERY - ((run.floor - 1) % LAB_BOSS_EVERY) - 1
   // 次のボスまでの階 (5 つの点)
   const inBlock = (run.floor - 1) % LAB_BOSS_EVERY
@@ -260,7 +294,43 @@ function LabHeader({ run }: { run: LabRunView }) {
           <span className="muted">強化カードはまだありません</span>
         )}
         <span className="lab-gold">💰{run.gold}</span>
+        <span className={`lab-slots ${run.boons.length >= LAB_SLOTS ? 'full' : ''}`} title={`カードは${LAB_SLOTS}枚まで`}>
+          🎴{run.boons.length}/{LAB_SLOTS}
+        </span>
       </div>
+      <SynergyBar boons={run.boons} />
+      {activeCombos(run.boons).length > 0 && (
+        <div className="lab-combos-on" data-testid="lab-combos-on">
+          {activeCombos(run.boons).map((c) => (
+            <span key={c.id} className="lab-combo-chip" title={c.desc}>
+              {c.icon} {found.includes(c.id) ? c.name : '？？？'}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** 系統ごとの枚数と、発動しているシナジー */
+function SynergyBar({ boons }: { boons: string[] }) {
+  const c = tagCounts(boons)
+  const on = activeSynergies(boons)
+  if (!boons.length) return null
+  return (
+    <div className="lab-syn" data-testid="lab-synergy">
+      {BOON_TAGS.filter((t) => c[t.id] > 0).map((t) => {
+        const next = SYNERGIES.find((x) => x.tag === t.id && x.need > c[t.id])
+        const lit = on.filter((x) => x.tag === t.id)
+        return (
+          <span key={t.id} className={`lab-syn-tag ${lit.length ? 'on' : ''}`} title={[...lit.map((x) => `発動中: ${x.desc}`), next ? `あと${next.need - c[t.id]}枚: ${next.desc}` : ''].filter(Boolean).join(' ／ ')}>
+            {t.icon}
+            {t.name} {c[t.id]}
+            {lit.length > 0 && <b>✦{lit.length}</b>}
+          </span>
+        )
+      })}
+      {on.length > 0 && <div className="lab-syn-list">{on.map((x) => `${BOON_TAG_MAP[x.tag].icon}${x.need}: ${x.desc}`).join(' ／ ')}</div>}
     </div>
   )
 }
@@ -293,7 +363,7 @@ function Gate({ run, onEnter, onLater }: { run: LabRunView; onEnter: () => void;
       <button className="pill-btn primary lab-go" onClick={onEnter} data-testid="lab-enter">
         ⚔️ 挑む
       </button>
-      <button className="skip" onClick={onLater}>
+      <button className="skip" onClick={onLater} data-testid="lab-later">
         あとで続ける
       </button>
     </motion.div>
@@ -301,35 +371,151 @@ function Gate({ run, onEnter, onLater }: { run: LabRunView; onEnter: () => void;
 }
 
 /** 強化カードを 3 枚から 1 枚 */
-function Choose({ run, picked, onPick }: { run: LabRunView; picked: string | null; onPick: (id: string) => void }) {
+function Choose({ run, found, picked, onPick }: { run: LabRunView; found: string[]; picked: string | null; onPick: (id: string, discard?: number) => void }) {
+  // 手持ちがいっぱいのときは、選んだカードと入れ替えるカードを選ぶ
+  const [swapFor, setSwapFor] = useState<string | null>(null)
+  const full = run.boons.length >= LAB_SLOTS
+  const prog = combosInProgress(run.boons)
+  /** このカードのコンボの印: そろう / 作りかけの部品 */
+  const comboNote = (id: string) => {
+    const done = combosCompletedBy(run.boons, id)
+    if (done.length) return { cls: 'done', text: `コンボ完成！ ${done.map((c) => (found.includes(c.id) ? `${c.icon}${c.name}` : '？？？')).join('・')}` }
+    const part = prog.find((c) => c.pieces.includes(id) && !run.boons.includes(id))
+    if (part) {
+      const left = part.pieces.filter((p) => !run.boons.includes(p)).length - 1
+      return { cls: 'part', text: `${found.includes(part.id) ? `${part.icon}${part.name}` : '？？？コンボ'} まで あと${left}枚` }
+    }
+    return null
+  }
+  const comboName = (c: { id: string; icon: string; name: string }) => (found.includes(c.id) ? `${c.icon}${c.name}` : '？？？')
+  /** 入れ替えで外すカードの印: 外すと消える (そろわない) コンボ / 作りかけのコンボの部品 */
+  const swapNote = (i: number) => {
+    if (!swapFor) return null
+    const after = new Set(activeCombos(boonsAfterPick(run.boons, swapFor, i) ?? []).map((c) => c.id))
+    const lost = activeCombos([...run.boons, swapFor]).filter((c) => !after.has(c.id))
+    if (lost.length) {
+      const now = new Set(activeCombos(run.boons).map((c) => c.id))
+      const gone = lost.filter((c) => now.has(c.id))
+      const miss = lost.filter((c) => !now.has(c.id))
+      const parts = [gone.length && `${gone.map(comboName).join('・')}が消える`, miss.length && `${miss.map(comboName).join('・')}がそろわない`].filter(Boolean)
+      return { cls: 'lost', text: `外すと ${parts.join('・')}` }
+    }
+    const id = run.boons[i]
+    const part = prog.find((c) => c.pieces.includes(id) && c.pieces.filter((p) => run.boons.includes(p)).length >= 2)
+    if (part) return { cls: 'part', text: `${found.includes(part.id) ? comboName(part) : '？？？コンボ'}の部品` }
+    return null
+  }
+
+  if (swapFor) {
+    const nb = BOON_MAP[swapFor]
+    return (
+      <motion.div className="lab-choose" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} data-testid="lab-swap">
+        <div className="lab-title">
+          🔁 {nb.icon}{nb.name} と入れ替えるカードを選んでください
+        </div>
+        <ul className="lab-held">
+          {run.boons.map((id, i) => {
+            const b = BOON_MAP[id]
+            return (
+              <li key={i}>
+                <button className={`lab-held-card r-${b.rarity}`} disabled={!!picked} onClick={() => onPick(swapFor, i)} data-testid="lab-discard">
+                  <span className="lab-held-icon">{b.icon}</span>
+                  <span className="lab-held-name">{b.name}</span>
+                  <span className={`lab-card-tag t-${b.tag}`}>
+                    {BOON_TAG_MAP[b.tag].icon}
+                    {BOON_TAG_MAP[b.tag].name}
+                  </span>
+                  {(() => {
+                    const n = swapNote(i)
+                    return n && <small className={`lab-held-combo ${n.cls}`}>{n.text}</small>
+                  })()}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <button className="skip" disabled={!!picked} onClick={() => setSwapFor(null)}>
+          やめて、カードを選び直す
+        </button>
+      </motion.div>
+    )
+  }
+
   return (
     <motion.div className="lab-choose" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} data-testid="lab-choose">
       <div className="lab-title">🎴 強化カードを1枚えらぼう</div>
+      {full && <div className="lab-full-note">カードは{LAB_SLOTS}枚まで。選ぶと、手持ちの1枚と入れ替えます</div>}
       <HpBar label="自分" value={run.hp} max={run.maxHp} kind="me" />
       <div className="lab-cards">
         {run.offers.map((id, i) => {
           const b = BOON_MAP[id]
+          const note = comboNote(id)
           return (
             <motion.button
               key={id}
-              className={`lab-card r-${b.rarity} ${picked === id ? 'picked' : picked ? 'faded' : ''}`}
+              className={`lab-card r-${b.rarity} ${picked === id ? 'picked' : picked ? 'faded' : ''} ${note?.cls === 'done' ? 'combo' : ''}`}
               initial={{ rotateY: 90, opacity: 0, y: 20 }}
               animate={{ rotateY: 0, opacity: 1, y: 0 }}
               transition={{ delay: 0.15 + i * 0.14, type: 'spring', stiffness: 220, damping: 18 }}
               disabled={!!picked}
-              onClick={() => onPick(id)}
+              onClick={() => (full ? setSwapFor(id) : onPick(id))}
               data-testid="lab-card"
             >
               <span className="lab-card-rarity">{BOON_RARITY_LABEL[b.rarity]}</span>
               <span className="lab-card-icon">{b.icon}</span>
               <b className="lab-card-name">{b.name}</b>
               <span className="lab-card-desc">{b.desc}</span>
-              {b.stack && <small className="lab-card-stack">重ねがけOK</small>}
+              <span className={`lab-card-tag t-${b.tag}`}>
+                {BOON_TAG_MAP[b.tag].icon}
+                {BOON_TAG_MAP[b.tag].name}
+              </span>
+              {note ? (
+                <small className={`lab-card-combo ${note.cls}`}>{note.text}</small>
+              ) : (
+                (() => {
+                  // このカードを取ると発動するシナジー
+                  const n = tagCounts(run.boons)[b.tag] + 1
+                  const syn = SYNERGIES.find((x) => x.tag === b.tag && x.need === n)
+                  return syn ? <small className="lab-card-syn">シナジー発動！ {syn.desc}</small> : b.stack ? <small className="lab-card-stack">重ねがけOK</small> : null
+                })()
+              )}
             </motion.button>
           )
         })}
       </div>
+      <button className="skip lab-skip" disabled={!!picked} onClick={() => onPick('skip')} data-testid="lab-skip">
+        取らずに進む（体力+{pct(LAB_SKIP_HEAL)}）
+      </button>
     </motion.div>
+  )
+}
+
+/** コンボ図鑑: 見つけたものは名前と効果、まだのものはヒントだけ */
+function ComboBook({ found }: { found: string[] }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="lab-book" data-testid="lab-combobook">
+      <button className="lab-book-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+        🧩 コンボ図鑑 <b>{found.length}/{COMBOS.length}</b>
+        <span className="muted">{open ? '閉じる' : '見る'}</span>
+      </button>
+      {open && (
+        <ul className="lab-book-list">
+          {COMBOS.map((c) => {
+            const got = found.includes(c.id)
+            return (
+              <li key={c.id} className={got ? 'got' : ''}>
+                <span className="lab-book-icon">{got ? c.icon : '❔'}</span>
+                <span className="lab-book-body">
+                  <b>{got ? c.name : '？？？'}</b>
+                  <small>{got ? `${c.pieces.map((p) => BOON_MAP[p].icon + BOON_MAP[p].name).join(' ＋ ')} → ${c.desc}` : `ヒント: ${c.hint}`}</small>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -387,6 +573,7 @@ function End({ run, onClose }: { run: LabRunView; onClose: () => void }) {
           </div>
         ))}
       </div>
+      {run.boons.length > 0 && <SynergyBar boons={run.boons} />}
       {run.boons.length > 0 && (
         <div className="lab-end-boons">
           {run.boons.map((id, i) => (

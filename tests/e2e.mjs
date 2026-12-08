@@ -547,7 +547,7 @@ check('知らない種類は断る', (await B.call(`/api/tasks/${rt.id}/reaction
 // 時の迷宮 (1 日 1 回。力尽きるまで登る。5 階ごとにボスと宝箱)
 {
   const s0 = await A.call('/api/labyrinth')
-  check('時の迷宮の入口', typeof s0.tasksToday === 'number' && typeof s0.best === 'number' && Array.isArray(s0.ranking) && 'run' in s0, s0)
+  check('時の迷宮の入口', typeof s0.tasksToday === 'number' && typeof s0.best === 'number' && Array.isArray(s0.ranking) && Array.isArray(s0.combos) && 'run' in s0, s0)
   let run = s0.run
   if (!run) {
     const r = await A.call('/api/labyrinth/start', 'POST', {})
@@ -571,8 +571,27 @@ check('知らない種類は断る', (await B.call(`/api/tasks/${rt.id}/reaction
         checkedPick = true
       }
       const floor = run.floor
+      if (checkedPick === 'skip') {
+        // 2 回目は取らずに進む (カードは増えず、次の階へ)
+        const boons = run.boons
+        const x = await A.call('/api/labyrinth/pick', 'POST', { choice: 'skip' })
+        check('カードを取らずに次の階へ進める', x.run?.floor === floor + 1 && x.run.boons.length === boons.length && x.run.status === 'battle', x.run && { floor: x.run.floor, boons: x.run.boons })
+        checkedPick = 'done'
+        run = x.run
+        continue
+      }
+      if (run.boons.length >= 8) {
+        // 枠がいっぱい: そのままは取れず、1 枚と入れ替えると取れる
+        const full = await A.call('/api/labyrinth/pick', 'POST', { choice: run.offers[0] })
+        check('カードが 8 枚あると入れ替えなしでは取れない', full.status === 400, full)
+        const x = await A.call('/api/labyrinth/pick', 'POST', { choice: run.offers[0], discard: 0 })
+        check('1 枚と入れ替えて取れる', x.run?.floor === floor + 1 && x.run.boons.length === 8 && x.run.boons[7] === run.offers[0] && x.run.status === 'battle', x.run && { floor: x.run.floor, boons: x.run.boons })
+        run = x.run
+        continue
+      }
       const x = await A.call('/api/labyrinth/pick', 'POST', { choice: run.offers[0] })
       check('強化カードを選ぶと次の階へ', x.run?.floor === floor + 1 && x.run.boons.includes(run.offers[0]) && x.run.status === 'battle', x.run && { floor: x.run.floor, boons: x.run.boons })
+      if (checkedPick === true) checkedPick = 'skip'
       run = x.run
     } else if (run.status === 'chest') {
       check('ボスの階で宝箱は 3 つ', run.chest.length === 3 && run.floor % 5 === 0, run.chest)

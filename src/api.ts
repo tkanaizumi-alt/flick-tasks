@@ -58,7 +58,8 @@ export const api = {
   labyrinth: () => req<LabInfo>('/api/labyrinth'),
   labStart: () => req<{ run: LabRunView }>('/api/labyrinth/start', { method: 'POST', json: {} }),
   labAct: (action: TurnAction) => req<{ run: LabRunView; gold: number; player?: PlayerState }>('/api/labyrinth/act', { method: 'POST', json: { action } }),
-  labPick: (choice: string) => req<{ run: LabRunView; player?: PlayerState }>('/api/labyrinth/pick', { method: 'POST', json: { choice } }),
+  labPick: (choice: string, discard?: number) =>
+    req<{ run: LabRunView; player?: PlayerState; combos?: string[]; found?: string[] }>('/api/labyrinth/pick', { method: 'POST', json: { choice, discard } }),
   turnActive: () => req<{ battle: TurnBattleInfo | null }>('/api/battle/turn'),
   turnStart: (kind: TurnKind, stage?: number) => req<TurnBattleInfo>('/api/battle/turn', { method: 'POST', json: { kind, stage } }),
   turnAct: (id: string, action: TurnAction) =>

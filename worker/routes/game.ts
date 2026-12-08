@@ -80,8 +80,8 @@ game.post('/labyrinth/act', async (c) => {
   return 'error' in r ? c.json({ error: r.error }, 400) : c.json(r)
 })
 game.post('/labyrinth/pick', async (c) => {
-  const { choice } = await c.req.json<{ choice?: string }>().catch(() => ({}) as { choice?: string })
-  const r = await labPick(c.env, c.get('user').id, String(choice ?? ''))
+  const { choice, discard } = await c.req.json<{ choice?: string; discard?: number }>().catch(() => ({}) as { choice?: string; discard?: number })
+  const r = await labPick(c.env, c.get('user').id, String(choice ?? ''), typeof discard === 'number' ? discard : null)
   return 'error' in r ? c.json({ error: r.error }, 400) : c.json(r)
 })
 

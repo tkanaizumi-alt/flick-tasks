@@ -151,3 +151,54 @@
 .lab-path .lab-node { width: 30px; height: 30px; font-size: 12px; }
 .lab-path .lab-node + .lab-node { margin-left: 22px; }
 .lab-path .lab-node + .lab-node::before { width: 22px; }
+
+/* カードの系統とシナジー */
+.lab-card-tag { font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 8px; background: rgba(20, 28, 48, 0.06); color: var(--ink-2); }
+.lab-card-tag.t-blade { background: rgba(255, 120, 60, 0.14); color: #d9480f; }
+.lab-card-tag.t-guard { background: rgba(59, 130, 246, 0.14); color: #1c64d6; }
+.lab-card-tag.t-blood { background: rgba(232, 70, 124, 0.14); color: #c2255c; }
+.lab-card-tag.t-life { background: rgba(22, 199, 132, 0.14); color: #0f9d68; }
+.lab-card-tag.t-time { background: rgba(166, 91, 255, 0.14); color: #7b2cff; }
+.lab-card-syn { font-size: 9.5px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #a65bff, #e8467c); padding: 2px 6px; border-radius: 8px; line-height: 1.3; }
+.lab-card { min-height: 200px; }
+.lab-syn { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.lab-syn-tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 10px; background: rgba(20, 28, 48, 0.05); color: var(--ink-2); }
+.lab-syn-tag.on { background: linear-gradient(135deg, rgba(166, 91, 255, 0.2), rgba(232, 70, 124, 0.2)); color: #7b2cff; box-shadow: inset 0 0 0 1px rgba(166, 91, 255, 0.45); }
+.lab-syn-tag b { margin-left: 3px; color: #e8467c; }
+.lab-syn-list { width: 100%; text-align: center; font-size: 11px; font-weight: 700; color: #7b2cff; }
+
+/* コンボ */
+.lab-slots { margin-left: 6px; font-size: 11.5px; font-weight: 800; color: var(--ink-2); }
+.lab-slots.full { color: #e8590c; }
+.lab-combos-on { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.lab-combo-chip { font-size: 11.5px; font-weight: 800; padding: 2px 9px; border-radius: 10px; color: #fff; background: linear-gradient(135deg, #ff922b, #e8467c); }
+.lab-card.combo { box-shadow: inset 0 0 0 2.5px #ff922b, 0 0 22px -2px rgba(255, 146, 43, 0.9); }
+.lab-card-combo { font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 8px; line-height: 1.3; }
+.lab-card-combo.done { color: #fff; background: linear-gradient(135deg, #ff922b, #e8467c); }
+.lab-card-combo.part { color: #b35c00; background: rgba(255, 146, 43, 0.16); }
+.lab-full-note { font-size: 11.5px; font-weight: 700; color: #e8590c; margin: -4px 0 6px; }
+.lab-skip { display: block; margin: 8px auto 0; }
+.lab-held { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.lab-held-card { width: 100%; border: 0; font: inherit; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 1px rgba(20, 28, 48, 0.12); text-align: left; color: var(--ink); }
+.lab-held-card:hover:not(:disabled) { box-shadow: inset 0 0 0 2px #e8467c; }
+.lab-held-icon { font-size: 20px; }
+.lab-held-name { font-size: 12px; font-weight: 800; flex: 1; min-width: 0; }
+.lab-held-combo { width: 100%; font-size: 10px; font-weight: 800; color: #b35c00; }
+.lab-held-combo.lost { color: #d6336c; }
+.lab-held-combo.part { color: #b35c00; font-weight: 700; }
+.lab-combo-pop { position: absolute; z-index: 9; left: 16px; right: 16px; top: 30%; padding: 18px 14px; border-radius: 20px; text-align: center; color: #fff; background: linear-gradient(135deg, #7b2cff, #e8467c 60%, #ff922b); box-shadow: 0 20px 40px -12px rgba(123, 44, 255, 0.7); }
+.lab-combo-pop-title { font-size: 20px; font-weight: 900; margin-bottom: 6px; }
+.lab-combo-pop-row { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 6px; }
+.lab-combo-pop-icon { font-size: 40px; line-height: 1; animation: lab-foe-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.lab-combo-pop-row small { font-size: 12px; opacity: 0.95; }
+.lab-book { margin-top: 10px; }
+.lab-book-head { width: 100%; display: flex; align-items: center; gap: 6px; border: 0; background: rgba(255, 146, 43, 0.1); border-radius: 12px; padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--ink); }
+.lab-book-head b { color: #e8590c; }
+.lab-book-head .muted { margin-left: auto; font-size: 11.5px; }
+.lab-book-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lab-book-list li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; background: rgba(20, 28, 48, 0.04); }
+.lab-book-list li.got { background: rgba(255, 146, 43, 0.12); }
+.lab-book-icon { font-size: 20px; line-height: 1.2; }
+.lab-book-body { display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; }
+.lab-book-body small { font-size: 11px; color: var(--ink-2); }
+:root[data-theme='dark'] .lab-held-card { background: hsla(0, 0%, 14%, 1); }
