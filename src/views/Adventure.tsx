@@ -581,6 +581,11 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
             player={player}
             busy={busy}
             onPet={(id) => run(() => api.setPet(id))}
+            onRename={async (id, name) => {
+              const r = await run(() => api.renamePet(id, name))
+              if (r) toast(name.trim() ? `名前を「${name.trim()}」にしました` : 'もとの名前に戻しました')
+              return !!r
+            }}
             onEvolve={async (id) => {
               const r = await run(() => api.evolvePet(id))
               if (r) onCelebrate?.({ label: 'EVOLUTION', title: `★${r.level} に進化！`, sub: 'ペットの効果が大きくなりました' })

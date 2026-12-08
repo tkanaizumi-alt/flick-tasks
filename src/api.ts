@@ -50,6 +50,7 @@ export const api = {
   mergeAll: (opts: MergeOptions) => req<{ player: PlayerState; merged: number; used: number }>('/api/items/merge-all', { method: 'POST', json: opts }),
   reforge: (id: string) => req<{ player: PlayerState }>(`/api/items/${id}/reforge`, { method: 'POST', json: {} }),
   reroll: (id: string) => req<{ player: PlayerState; effect: string }>(`/api/items/${id}/reroll`, { method: 'POST', json: {} }),
+  renamePet: (id: string, name: string) => req<{ player: PlayerState }>(`/api/pets/${id}/name`, { method: 'POST', json: { name } }),
   evolvePet: (id: string) => req<{ player: PlayerState; level: number }>(`/api/pets/${id}/evolve`, { method: 'POST', json: {} }),
   codex: () => req<{ names: string[]; claimed: number }>('/api/codex'),
   claimCodex: () => req<{ player: PlayerState; gold: number; count: number; names: string[] }>('/api/codex/claim', { method: 'POST', json: {} }),
@@ -121,6 +122,7 @@ export const api = {
   setRecurring: (id: string, rule: string) => req<{ task: Task }>(`/api/tasks/${id}/recurring`, { method: 'POST', json: { rule } }),
   stopRecurring: (rid: string) => req<{ ok: true }>(`/api/recurring/${rid}`, { method: 'DELETE' }),
   comments: (taskId: string) => req<{ comments: Comment[] }>(`/api/tasks/${taskId}/comments`),
+  readComments: (taskId: string) => req<{ ok: boolean }>(`/api/tasks/${taskId}/comments/read`, { method: 'POST', json: {} }),
   addComment: (taskId: string, text: string) => req<{ ok: true; xp?: XpChange | null }>(`/api/tasks/${taskId}/comments`, { method: 'POST', json: { text } }),
   deleteComment: (id: number) => req<{ ok: true }>(`/api/comments/${id}`, { method: 'DELETE' }),
   /** 手動の並べ替え (上から順の ID) */

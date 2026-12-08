@@ -30,6 +30,8 @@ interface Props {
 
 export function Sheet({ task, onClose, onStatus, onDelete, onAddChildren, onDue, onFlag, onWeight, onPriority, onRecurring, toast }: Props) {
   const [title, setTitle] = useState(task.title)
+  // 開いたときの新着コメントの数 (開くとすぐ既読になるので、最初の値を覚えておく)
+  const [freshAtOpen] = useState(task.unreadComments ?? 0)
   const [note, setNote] = useState(task.note)
   const [busy, setBusy] = useState(false)
   // 分解の確認画面 (null = 閉じている)
@@ -171,7 +173,7 @@ export function Sheet({ task, onClose, onStatus, onDelete, onAddChildren, onDue,
         )}
 
         <ReactionList task={task} />
-        <Comments taskId={task.id} toast={toast} />
+        <Comments taskId={task.id} toast={toast} fresh={freshAtOpen} />
 
         <div className="seg" role="radiogroup">
           {STATUSES.map((s) => (

@@ -1,6 +1,6 @@
 import { enemyForStage, levelInfo, type PlayerState } from '../../shared/game'
 import { ACHIEVEMENT_MAP, tierClass } from '../../shared/achievements'
-import { PET_MAP } from '../../shared/extras'
+import { PET_MAP, petName } from '../../shared/extras'
 import { Avatar } from './Dock'
 
 /** レベル・職業・XP バー・現在のステージ。冒険画面とみんなの詳細で共通 */
@@ -12,7 +12,7 @@ export function CharacterHeader({ name, picture, player, gold }: { name: string;
       <span className="char-av">
         <Avatar name={name} picture={picture} skin={player.skin} size={52} />
         {player.pet && PET_MAP[player.pet] && (
-          <span className="char-pet" title={PET_MAP[player.pet].name} data-testid="char-pet">
+          <span className="char-pet" title={petName(player, PET_MAP[player.pet])} data-testid="char-pet">
             {PET_MAP[player.pet].emoji}
           </span>
         )}
@@ -38,6 +38,11 @@ export function CharacterHeader({ name, picture, player, gold }: { name: string;
           <span className="char-job" data-testid="current-job">
             {player.job.icon} {player.job.name} <small>職業Lv{player.jobLevel >= 30 ? 'MAX' : player.jobLevel}</small>
           </span>
+          {(player.labBest ?? 0) > 0 && (
+            <span className="lab-chip" data-testid="lab-best-chip" title="時の迷宮の最高記録">
+              ⏳ 迷宮 {player.labBest}階
+            </span>
+          )}
           {gold && (
             <span className="char-gold" data-testid="gold">
               💰{player.gold}

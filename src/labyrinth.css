@@ -131,3 +131,23 @@
   :root:not([data-theme='light']) .lab-node.here { background: hsla(0, 0%, 14%, 1); }
 }
 .lab-box .pill-btn { padding: 0 8px; font-size: 11.5px; white-space: nowrap; height: 30px; }
+
+/* どこまで登れるか: 今の階・自己ベスト・みんなの記録 */
+.lab-best { font-size: 13px; margin: 0 0 8px; }
+.lab-best b { color: #7b2cff; font-size: 15px; }
+.lab-ranking { margin-top: 10px; font-size: 12px; }
+.lab-ranking ol { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.lab-ranking li { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 10px; }
+.lab-ranking li.me { background: rgba(166, 91, 255, 0.12); }
+.lab-rank { width: 22px; text-align: center; }
+.lab-rank-name { flex: 1; font-weight: 700; }
+.lab-ranking b { color: #7b2cff; }
+.lab-floor-now { display: flex; align-items: baseline; justify-content: center; gap: 2px; }
+.lab-floor-num { font-size: 34px; font-weight: 900; line-height: 1; background: linear-gradient(135deg, #7b2cff, #e8467c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lab-floor-unit { font-size: 14px; font-weight: 800; color: var(--ink-2); }
+.lab-floor-best { margin-left: 10px; font-size: 11px; font-weight: 800; color: var(--ink-3); padding: 2px 8px; border-radius: 10px; background: rgba(20, 28, 48, 0.05); }
+.lab-floor-best.new { color: #b07800; background: rgba(255, 212, 59, 0.25); }
+.lab-path { margin-top: 6px; }
+.lab-path .lab-node { width: 30px; height: 30px; font-size: 12px; }
+.lab-path .lab-node + .lab-node { margin-left: 22px; }
+.lab-path .lab-node + .lab-node::before { width: 22px; }

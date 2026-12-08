@@ -35,7 +35,7 @@ export interface AchievementStats {
   sets: number // 今発動しているセット効果の数
   petMax: number // いちばん進化させたペットの ★
   coops: number // 協力クエストの報酬を受け取った回数
-  labClears: number // 時の迷宮を踏破した回数
+  labBest: number // 時の迷宮で突破した一番上の階
 }
 
 export interface AchievementDef {
@@ -92,8 +92,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'rescue20', name: '頼れる仲間', icon: '🫶', desc: '困っている人のタスクに20回コメントで助ける', stat: 'rescues', goal: 20, tier: 3 },
   { id: 'coop1', name: 'チームワーク', icon: '🤜', desc: '協力クエストの報酬を受け取る', stat: 'coops', goal: 1, tier: 1 },
   { id: 'coop10', name: '最強のチーム', icon: '🏆', desc: '協力クエストの報酬を10回受け取る', stat: 'coops', goal: 10, tier: 3 },
-  { id: 'lab1', name: '迷宮の踏破者', icon: '⏳', desc: '時の迷宮を踏破する', stat: 'labClears', goal: 1, tier: 2 },
-  { id: 'lab10', name: '時の支配者', icon: '🕰️', desc: '時の迷宮を10回踏破する', stat: 'labClears', goal: 10, tier: 3 },
+  { id: 'lab1', name: '迷宮の踏破者', icon: '⏳', desc: '時の迷宮で5階を突破', stat: 'labBest', goal: 5, tier: 2 },
+  { id: 'lab10', name: '時の支配者', icon: '🕰️', desc: '時の迷宮で15階を突破', stat: 'labBest', goal: 15, tier: 3 },
+  { id: 'h_lab25', name: '時の果てを見た者', icon: '🌀', desc: '時の迷宮で25階を突破', stat: 'labBest', goal: 25, tier: 4, hidden: true },
   { id: 'set1', name: 'そろえる喜び', icon: '🧩', desc: '装備のセット効果を発動する', stat: 'sets', goal: 1, tier: 2 },
   { id: 'pet3', name: '名トレーナー', icon: '🐾', desc: 'ペットを★3まで進化させる', stat: 'petMax', goal: 3, tier: 3 },
   { id: 'codex50', name: '図鑑の旅人', icon: '📖', desc: '図鑑を50%うめる', stat: 'codex', goal: 50, tier: 2 },

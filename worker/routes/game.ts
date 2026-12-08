@@ -1,5 +1,5 @@
 /** 冒険 (ミニゲーム) */
-import { addStat, equipSet, claimAllMissions, claimMission,equipItem, fight, getMissions, getPlayer, learnSkill, openChest, resetBuild, sellItem, setJob, setSkin, setTitle, setPet, enhanceItem, mergeAll, buyShop, buySkin, evolvePet, rerollItem, reforgeItem } from '../game'
+import { addStat, equipSet, claimAllMissions, claimMission,equipItem, fight, getMissions, getPlayer, learnSkill, openChest, resetBuild, sellItem, setJob, setSkin, setTitle, setPet, enhanceItem, mergeAll, buyShop, buySkin, evolvePet, renamePet, rerollItem, reforgeItem } from '../game'
 import { DEFAULT_MERGE, type MergeOptions } from '../../shared/extras'
 import { claimCodex, claimCoop, codexState, coopState } from '../coop'
 import { activeTurn, actTurn, startTurn, type TurnKind } from '../turn'
@@ -113,6 +113,12 @@ game.post('/items/:id/reroll', async (c) => {
 })
 
 /** ペットの進化 (★+1) */
+game.post('/pets/:id/name', async (c) => {
+  const { name } = await c.req.json<{ name?: unknown }>().catch(() => ({ name: '' }))
+  const r = await renamePet(c.env.DB, c.get('user').id, c.req.param('id'), name)
+  return 'error' in r ? c.json({ error: r.error }, 400) : c.json(r)
+})
+
 game.post('/pets/:id/evolve', async (c) => {
   const r = await evolvePet(c.env.DB, c.get('user').id, c.req.param('id'))
   return 'error' in r ? c.json({ error: r.error }, 400) : c.json(r)

@@ -85,6 +85,8 @@ export interface PlayerState {
   bonusSp?: number // SP のタネで増えた SP
   seedWeek?: string | null // ショップで最後に SP のタネを買った週 (月曜の日付)
   petLevels?: Record<string, number> // ペットの ★ (無いものは ★1)
+  petNames?: Record<string, string> // 自分で付けたペットの名前
+  labBest?: number // 時の迷宮の最高記録 (突破した階)
   codexClaimed?: number // 図鑑のご褒美を受け取った数
 }
 

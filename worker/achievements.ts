@@ -64,7 +64,7 @@ export async function achievementStats(db: D1Database, userId: string): Promise<
               (SELECT COALESCE(SUM(chests), 0) FROM daily WHERE user_id = ?1) AS chests,
               (SELECT COALESCE(MAX(level), 1) FROM pet_levels WHERE user_id = ?1) AS petMax,
               (SELECT COUNT(*) FROM coop_claims WHERE user_id = ?1) AS coops,
-              (SELECT COUNT(*) FROM labyrinth_runs WHERE user_id = ?1 AND status = 'cleared') AS labClears`,
+              (SELECT lab_best FROM players WHERE user_id = ?1) AS labBest`,
     ).bind(userId),
     db.prepare('SELECT job_id, xp FROM player_jobs WHERE user_id = ?').bind(userId),
     db.prepare('SELECT name FROM codex WHERE user_id = ?').bind(userId),
@@ -125,7 +125,7 @@ export async function achievementStats(db: D1Database, userId: string): Promise<
     sets: setBonus(gearRows.results as any[]).count,
     petMax: m.petMax ?? 1,
     coops: m.coops ?? 0,
-    labClears: m.labClears ?? 0,
+    labBest: m.labBest ?? 0,
   }
 }
 

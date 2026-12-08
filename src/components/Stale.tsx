@@ -4,6 +4,20 @@ import { STALE_DAYS, idleDays, type Task } from '../../shared/types'
 import { jstToday } from '../../shared/game'
 
 /** 自分の画面の上に出す「しばらく動いていないタスク」のお知らせ (本人にだけ見える) */
+/** 自分のタスクに新しいコメントがついたとき、自分の画面のいちばん上に出す */
+export function CommentBar({ count, tasks, onOpen }: { count: number; tasks: number; onOpen: () => void }) {
+  return (
+    <button className="comment-bar" onClick={onOpen} data-testid="comment-bar">
+      <span className="comment-bar-dot" aria-hidden="true" />
+      <span>
+        💬 あなたのタスクに新しいコメントが <b>{count}件</b>
+        {tasks > 1 ? `（${tasks}つのタスク）` : ''}
+      </span>
+      <span className="pill-btn primary small">見る</span>
+    </button>
+  )
+}
+
 export function StaleBar({ count, onOpen, onHide }: { count: number; onOpen: () => void; onHide: () => void }) {
   return (
     <div className="stale-bar" data-testid="stale-bar">

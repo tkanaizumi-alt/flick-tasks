@@ -22,6 +22,8 @@ interface Props {
   badge: number // 未使用 SP
   /** みんなタブの未読 (自分宛ての通知) */
   peopleBadge?: number
+  /** 自分タブ: 新しいコメントの数 */
+  meBadge?: number
   onHistory: () => void
   onHelp: () => void
   onCalendar: () => void
@@ -42,7 +44,7 @@ export type Theme = 'auto' | 'light' | 'dark'
 const THEME_LABEL: Record<Theme, string> = { auto: '自動', light: 'ライト', dark: 'ダーク' }
 const NEXT_THEME: Record<Theme, Theme> = { auto: 'light', light: 'dark', dark: 'auto' }
 
-export function Dock({ view, onChange, user, onLogout, badge, peopleBadge = 0, onHistory, onHelp, onCalendar, onWhatsNew, font, onFont, simple, onSimple, onStats, theme, onTheme }: Props) {
+export function Dock({ view, onChange, user, onLogout, badge, peopleBadge = 0, meBadge = 0, onHistory, onHelp, onCalendar, onWhatsNew, font, onFont, simple, onSimple, onStats, theme, onTheme }: Props) {
   const [menu, setMenu] = useState(false)
   const items = simple ? ITEMS.filter((i) => i.key !== 'game') : ITEMS
   return (
@@ -57,6 +59,11 @@ export function Dock({ view, onChange, user, onLogout, badge, peopleBadge = 0, o
                 <Icon />
               </span>
               <span className="tab-label">{label}</span>
+              {key === 'me' && meBadge > 0 && (
+                <span className="tab-count comment" data-testid="me-badge" title="新しいコメント">
+                  {meBadge > 9 ? '9+' : meBadge}
+                </span>
+              )}
               {key === 'people' && peopleBadge > 0 && (
                 <span className="tab-count notice" data-testid="people-badge">
                   {peopleBadge > 9 ? '9+' : peopleBadge}

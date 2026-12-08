@@ -52,10 +52,16 @@ export function TaskLinks({ task, showFlagNote = false, compact = false }: { tas
           🔁{compact ? '' : ` ${ruleLabel(task.recurring.rule)}`}
         </span>
       )}
-      {!!task.comments && (
-        <span className={`comment-chip ${compact ? 'mini' : ''}`} data-testid="comment-chip">
-          💬{task.comments}
+      {(task.unreadComments ?? 0) > 0 ? (
+        <span className="comment-chip new" data-testid="comment-chip-new" title="新しいコメント">
+          💬 新着{task.unreadComments}
         </span>
+      ) : (
+        !!task.comments && (
+          <span className={`comment-chip ${compact ? 'mini' : ''}`} data-testid="comment-chip">
+            💬{task.comments}
+          </span>
+        )
       )}
       {task.children?.total ? (
         <span className="kids-chip" data-testid="kids-chip">

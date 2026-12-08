@@ -12,7 +12,7 @@ import { MeToolbar } from './components/StatusTabs'
 import { SelectBar } from './components/SelectBar'
 import { CalendarView } from './components/CalendarView'
 import { WhatsNew } from './components/WhatsNew'
-import { StaleBar, StaleSheet } from './components/Stale'
+import { CommentBar, StaleBar, StaleSheet } from './components/Stale'
 import { WHATS_NEW_VERSION, type WhatsNewAction } from '../shared/whatsnew'
 import { retryImport } from './reload'
 import { CalendarIcon } from './components/icons'
@@ -818,6 +818,9 @@ export function App() {
   }
   // しばらく動いていない自分のタスク (古い順)。「×」で 1 週間かくせる
   const stale = useMemo(() => tasks.filter((t) => !t.syncing && isStale(t)).sort((a, b) => a.updatedAt - b.updatedAt), [tasks])
+  // 新しいコメントがついた自分のタスク (見逃さないよう、帯と「自分」タブの数字で知らせる)
+  const fresh = useMemo(() => tasks.filter((t) => (t.unreadComments ?? 0) > 0), [tasks])
+  const freshCount = fresh.reduce((a, t) => a + (t.unreadComments ?? 0), 0)
   const [staleOpen, setStaleOpen] = useState(false)
   const [staleHidden, setStaleHidden] = useState(false)
   // 「×」で隠したのが 1 週間以内なら出さない (ログインした人ごと)
@@ -860,6 +863,15 @@ export function App() {
   const selStatuses = new Set(selectedTasks.map((t) => t.status))
   const selStatus = selStatuses.size === 1 ? [...selStatuses][0] : selectedTasks.length === 0 && !q && !board ? tab : null
   const openTask = tasks.find((t) => t.id === openId) ?? null
+  // 新しいコメントのあるタスクを開いたら既読にする (詳細のコメント欄では新着に印がつく)
+  useEffect(() => {
+    if (!openTask || !(openTask.unreadComments ?? 0) || openTask.syncing) return
+    const id = openTask.id
+    api.readComments(id).then(
+      () => setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, unreadComments: 0 } : t))),
+      () => {},
+    )
+  }, [openTask?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const freeSp = player ? Math.max(0, spInfo(player).free) : 0
 
   return (
@@ -883,6 +895,9 @@ export function App() {
                 )}
                 {view === 'me' && !calendar && (
                   <>
+                    {fresh.length > 0 && !selected && (
+                      <CommentBar count={freshCount} tasks={fresh.length} onOpen={() => setOpenId(fresh[0].id)} />
+                    )}
                     {stale.length > 0 && !staleHidden && !selected && !q && (
                       <StaleBar
                         count={stale.length}
@@ -1051,6 +1066,7 @@ export function App() {
                 user={user}
                 onLogout={logout}
                 badge={freeSp}
+                meBadge={freshCount}
                 peopleBadge={unread}
                 onHistory={() => setHistoryOpen(true)}
                 onHelp={() => setHelpOpen(true)}

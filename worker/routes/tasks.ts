@@ -388,6 +388,17 @@ tasks.get('/tasks/:id/comments', async (c) => {
 })
 
 /** コメントを書く。持ち主・依頼した人・これまでにコメントした人に通知 (自分は除く) */
+/** コメントを読んだ (自分のタスクだけ。新着のしるしを消す) */
+const markRead = (db: D1Database, userId: string, taskId: string, at: number) =>
+  db.prepare('INSERT INTO comment_reads (user_id, task_id, read_at) VALUES (?, ?, ?) ON CONFLICT (user_id, task_id) DO UPDATE SET read_at = excluded.read_at').bind(userId, taskId, at)
+tasks.post('/tasks/:id/comments/read', async (c) => {
+  const me = c.get('user')
+  const t = await c.env.DB.prepare('SELECT user_id FROM tasks WHERE id = ?').bind(c.req.param('id')).first<{ user_id: string }>()
+  if (!t || t.user_id !== me.id) return c.json({ error: 'not found' }, 404)
+  await markRead(c.env.DB, me.id, c.req.param('id'), Date.now()).run()
+  return c.json({ ok: true })
+})
+
 tasks.post('/tasks/:id/comments', async (c) => {
   const { text } = await c.req.json<{ text?: unknown }>().catch(() => ({ text: '' }))
   const body = typeof text === 'string' ? text.trim().slice(0, 1000) : ''
@@ -406,8 +417,11 @@ tasks.post('/tasks/:id/comments', async (c) => {
     const { results } = await db.prepare('SELECT DISTINCT user_id FROM comments WHERE task_id = ?').bind(t.id).all<{ user_id: string }>()
     to = new Set([t.user_id, t.requested_by, ...results.map((r) => r.user_id)].filter((u): u is string => !!u && u !== me.id))
   }
+  const now = Date.now()
   await db.batch([
-    db.prepare('INSERT INTO comments (task_id, user_id, text, created_at) VALUES (?, ?, ?, ?)').bind(t.id, me.id, body, Date.now()),
+    db.prepare('INSERT INTO comments (task_id, user_id, text, created_at) VALUES (?, ?, ?, ?)').bind(t.id, me.id, body, now),
+    // 持ち主が自分のタスクにコメントしたら、それまでのコメントは読んだことにする
+    ...(t.user_id === me.id ? [markRead(db, me.id, t.id, now)] : []),
     ...[...to].map((u) =>
       notify(db, u, me.id, 'comment', t.id, mentioned.includes(u) ? `${san(me.name)}があなた宛てにコメント (「${t.title}」): ${short}` : `${san(me.name)}が「${t.title}」にコメント: ${short}`),
     ),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { mondayOf, EVENT_BOSS_TRIES, BAG_MAX_BUYS, BAG_STEP, BOOST_COUNT, EVENT_GOAL, EVENT_XP, PETS, PET_EVOLVE_GOLD, PET_MAX_LEVEL, PET_MAP, SHOP, petEffect, petProgress, petStars, petUnlocked, shopPrice, type ShopId } from '../../shared/extras'
+import { mondayOf, EVENT_BOSS_TRIES, BAG_MAX_BUYS, BAG_STEP, BOOST_COUNT, EVENT_GOAL, EVENT_XP, PETS, PET_EVOLVE_GOLD, PET_MAX_LEVEL, PET_MAP, PET_NAME_MAX, SHOP, petEffect, petName, petProgress, petStars, petUnlocked, shopPrice, type ShopId } from '../../shared/extras'
 import { ACHIEVEMENT_MAP, type AchievementStats } from '../../shared/achievements'
 import { jstToday, winRate, type Item, type PlayerState } from '../../shared/game'
 import { api, HttpError, type EventBossState, type EventState, type Mvp, type RaidState, type SparPerson } from '../api'
@@ -129,7 +129,7 @@ export function ShopPanel({ player, busy, onBuy }: { player: PlayerState; busy: 
 }
 
 /** ペット (実績の数や働き方で仲間になる) */
-export function PetPanel({ player, busy, onPet, onEvolve }: { player: PlayerState; busy: boolean; onPet: (id: string | null) => void; onEvolve: (id: string) => void }) {
+export function PetPanel({ player, busy, onPet, onEvolve, onRename }: { player: PlayerState; busy: boolean; onPet: (id: string | null) => void; onEvolve: (id: string) => void; onRename: (id: string, name: string) => Promise<boolean> }) {
   const count = (player.achievements ?? []).filter((a) => ACHIEVEMENT_MAP[a.id]).length
   // 働き方で仲間になるペットの条件 (大以上の完了数など) は集計から
   const [stats, setStats] = useState<AchievementStats | null>(null)
@@ -151,7 +151,7 @@ export function PetPanel({ player, busy, onPet, onEvolve }: { player: PlayerStat
             <button key={p.id} className={`pet ${on ? 'on' : ''} ${open ? '' : 'locked'}`} disabled={busy || !open} onClick={() => onPet(on ? null : p.id)} data-testid={`pet-${p.id}`}>
               <span className="pet-emoji">{open ? p.emoji : '🔒'}</span>
               <span className="pet-name">
-                {p.name}
+                {open || on ? petName(player, p) : p.name}
                 {open && <span className={`pet-stars s${lv}`}>{petStars(lv)}</span>}
               </span>
               <span className="pet-need">{open ? '' : `${p.need.label}（${petProgress(p, count, stats)}/${p.need.goal}）`}</span>
@@ -161,14 +161,16 @@ export function PetPanel({ player, busy, onPet, onEvolve }: { player: PlayerStat
           )
         })}
       </div>
-      <PetEvolve player={player} busy={busy} onEvolve={onEvolve} />
+      <PetEvolve player={player} busy={busy} onEvolve={onEvolve} onRename={onRename} />
     </section>
   )
 }
 
 /** 連れているペットの進化 (★+1。★が上がるほど効果が大きくなる) */
-function PetEvolve({ player, busy, onEvolve }: { player: PlayerState; busy: boolean; onEvolve: (id: string) => void }) {
+function PetEvolve({ player, busy, onEvolve, onRename }: { player: PlayerState; busy: boolean; onEvolve: (id: string) => void; onRename: (id: string, name: string) => Promise<boolean> }) {
   const pet = player.pet ? PET_MAP[player.pet] : null
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState('')
   if (!pet) return <p className="muted pet-evo-note">連れているペットは💰で進化できます（★3まで。★2で効果1.5倍、★3で2倍）</p>
   const lv = player.petLevels?.[pet.id] ?? 1
   const max = lv >= PET_MAX_LEVEL
@@ -177,9 +179,47 @@ function PetEvolve({ player, busy, onEvolve }: { player: PlayerState; busy: bool
     <div className="pet-evo" data-testid="pet-evolve">
       <span className="pet-evo-emoji">{pet.emoji}</span>
       <span className="pet-evo-body">
-        <b>
-          {pet.name} {petStars(lv)}
-        </b>
+        {editing ? (
+          <form
+            className="pet-rename"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (await onRename(pet.id, draft)) setEditing(false)
+            }}
+          >
+            <input
+              value={draft}
+              maxLength={PET_NAME_MAX}
+              autoFocus
+              placeholder={pet.name}
+              onChange={(e) => setDraft(e.target.value)}
+              aria-label="ペットの名前"
+              data-testid="pet-name-input"
+            />
+            <button className="pill-btn primary small" disabled={busy} data-testid="pet-name-save">
+              決定
+            </button>
+            <button type="button" className="pill-btn ghost small" onClick={() => setEditing(false)}>
+              やめる
+            </button>
+          </form>
+        ) : (
+          <b>
+            {petName(player, pet)} {petStars(lv)}
+            <button
+              className="pet-rename-btn"
+              onClick={() => {
+                setDraft(petName(player, pet))
+                setEditing(true)
+              }}
+              aria-label="名前を変える"
+              title={`名前を変える（${PET_NAME_MAX}文字まで。空にするともとの名前「${pet.name}」）`}
+              data-testid="pet-rename"
+            >
+              ✏️
+            </button>
+          </b>
+        )}
         <span className="muted">{max ? `最大まで進化しました（${petEffect(pet, lv)}）` : `進化すると ${petEffect(pet, lv)} → ${petEffect(pet, lv + 1)}`}</span>
       </span>
       {!max && (

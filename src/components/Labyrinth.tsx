@@ -1,12 +1,12 @@
 /**
  * 時の迷宮 (ローグライクのミニゲーム)。冒険の「バトル」タブの入口パネルと、迷宮の中の画面。
- * 流れ: 扉が開いて敵が現れる → ターン制バトル → 強化カードを 1 枚選ぶ → 次の階 … → 3 階のボスを倒すと時の宝箱
+ * 流れ: 扉が開いて敵が現れる → ターン制バトル → 強化カードを 1 枚選ぶ → 次の階 … 5 階ごとのボスを倒すと時の宝箱。力尽きるまで登る
  */
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, m as motion } from 'motion/react'
 import type { PlayerState } from '../../shared/game'
-import { BOON_MAP, BOON_RARITY_LABEL, LAB_FLOORS, LAB_TASK_CAP, LAB_TASK_HP, type LabInfo, type LabRunView } from '../../shared/labyrinth'
+import { BOON_MAP, BOON_RARITY_LABEL, LAB_BOSS_EVERY, LAB_TASK_CAP, LAB_TASK_HP, isBossFloor, type LabInfo, type LabRunView } from '../../shared/labyrinth'
 import type { TbState, TurnAction } from '../../shared/turn'
 import { api, HttpError } from '../api'
 import { ItemCard } from './Loot'
@@ -46,9 +46,12 @@ export function LabyrinthPanel({ me, onPlayer, toast }: { me: Me; onPlayer: (p: 
       <div className="lab-panel-bg" aria-hidden="true" />
       <div className="panel-head">
         <h2>⏳ 時の迷宮</h2>
-        <span className="muted">毎日1回・3連戦</span>
+        <span className="muted">毎日1回・どこまで登れるか</span>
       </div>
-      <p className="lab-lead">勝つたびに強化カードを1枚。3階のボスを倒すと、迷宮でしか出ない「時の装備」が手に入ります。</p>
+      <p className="lab-lead">勝つたびに強化カードを1枚。{LAB_BOSS_EVERY}階ごとのボスを倒すと、迷宮でしか出ない「時の装備」が手に入ります。上の階ほど敵は強くなります。</p>
+      <div className="lab-best" data-testid="lab-best">
+        🏆 自己ベスト <b>{info.best ? `${info.best}階` : 'まだなし'}</b>
+      </div>
       <div className="lab-tasks" data-testid="lab-tasks">
         <span>
           今日の完了 <b>{info.tasksToday}件</b> → 体力 <b>+{pct(info.hpBonus)}</b>
@@ -64,11 +67,11 @@ export function LabyrinthPanel({ me, onPlayer, toast }: { me: Me; onPlayer: (p: 
         </button>
       ) : run.status === 'cleared' ? (
         <div className="lab-done win" data-testid="lab-cleared">
-          ✨ 今日は踏破しました{run.reward?.item ? `（${run.reward.item.rarity} ${run.reward.item.name}）` : ''}。また明日
+          ✨ 今日は3階まで踏破しました。また明日
         </div>
       ) : run.status === 'lost' ? (
         <div className="lab-done" data-testid="lab-lost">
-          ⌛ 今日は{run.floor}階で力尽きました。また明日
+          ⌛ 今日は{run.floor - 1}階まで突破（{run.floor}階で力尽きた）。また明日
         </div>
       ) : (
         <button className="pill-btn primary lab-go" onClick={() => setOpen(run)} data-testid="lab-resume">
@@ -79,12 +82,25 @@ export function LabyrinthPanel({ me, onPlayer, toast }: { me: Me; onPlayer: (p: 
         <ul className="lab-today" aria-label="今日の挑戦">
           {info.today.map((o) => (
             <li key={o.id} className={o.status === 'cleared' ? 'win' : o.status === 'lost' ? 'lose' : ''}>
-              {o.me ? 'あなた' : o.name}：{o.status === 'cleared' ? '踏破' : o.status === 'lost' ? `${o.floor}階で力尽きた` : `${o.floor}階を探索中`}
+              {o.me ? 'あなた' : o.name}：{o.status === 'cleared' ? '3階を踏破' : o.status === 'lost' ? `${o.floor - 1}階まで` : `${o.floor}階を探索中`}
             </li>
           ))}
         </ul>
       )}
-      {info.clears > 0 && <div className="lab-count muted">これまでの踏破 {info.clears}回</div>}
+      {info.ranking.length > 0 && (
+        <div className="lab-ranking" data-testid="lab-ranking">
+          <div className="muted">みんなの最高記録</div>
+          <ol>
+            {info.ranking.slice(0, 6).map((r, i) => (
+              <li key={r.id} className={r.me ? 'me' : ''}>
+                <span className="lab-rank">{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`}</span>
+                <span className="lab-rank-name">{r.me ? 'あなた' : r.name}</span>
+                <b>{r.best}階</b>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       {/* パネルの外 (body) に出す。パネルのすりガラスの中だと、画面いっぱいに広がれないため */}
       {createPortal(
         <AnimatePresence>
@@ -162,8 +178,8 @@ function LabyrinthModal({ run: first, me, onClose, onPlayer, toast }: { run: Lab
       setBusy(false)
     }
   }
-  const boss = run.floor >= LAB_FLOORS
-  const title = `${boss ? '最上階' : `${run.floor}階`} ${run.enemy.name}`
+  const boss = isBossFloor(run.floor)
+  const title = `${run.floor}階${boss ? ' BOSS' : ''} ${run.enemy.name}`
 
   return (
     <>
@@ -210,19 +226,25 @@ function LabyrinthModal({ run: first, me, onClose, onPlayer, toast }: { run: Lab
   )
 }
 
-/** 上の帯: 階の道のり・取った強化カード・手に入れた💰 */
+/** 上の帯: 今の階・次のボスまで・自己ベスト・取った強化カード・手に入れた💰 */
 function LabHeader({ run }: { run: LabRunView }) {
-  const cleared = run.status === 'cleared' ? LAB_FLOORS : run.status === 'battle' || run.status === 'lost' ? run.floor - 1 : run.floor
+  const toBoss = LAB_BOSS_EVERY - ((run.floor - 1) % LAB_BOSS_EVERY) - 1
+  // 次のボスまでの階 (5 つの点)
+  const inBlock = (run.floor - 1) % LAB_BOSS_EVERY
   return (
     <div className="lab-head">
-      <div className="lab-path" aria-label={`${run.floor}階`}>
-        {Array.from({ length: LAB_FLOORS }, (_, i) => {
-          const f = i + 1
-          const state = f <= cleared ? 'done' : f === run.floor && run.status !== 'cleared' ? 'here' : ''
+      <div className="lab-floor-now" data-testid="lab-floor">
+        <span className="lab-floor-num">{run.floor}</span>
+        <span className="lab-floor-unit">階</span>
+        {run.best > 0 && <span className={`lab-floor-best ${run.floor - 1 >= run.best ? 'new' : ''}`}>自己ベスト {Math.max(run.best, run.floor - 1)}階</span>}
+      </div>
+      <div className="lab-path" aria-label={toBoss ? `ボスまであと${toBoss}階` : 'ボスの階'}>
+        {Array.from({ length: LAB_BOSS_EVERY }, (_, i) => {
+          const f = run.floor - inBlock + i
+          const state = i < inBlock ? 'done' : i === inBlock ? 'here' : ''
           return (
-            <span key={f} className={`lab-node ${state} ${f === LAB_FLOORS ? 'boss' : ''}`}>
-              {f === LAB_FLOORS ? '👑' : f}
-              <small>{f === LAB_FLOORS ? 'BOSS' : `${f}階`}</small>
+            <span key={f} className={`lab-node ${state} ${isBossFloor(f) ? 'boss' : ''}`}>
+              {isBossFloor(f) ? '👑' : f}
             </span>
           )
         })}
@@ -245,7 +267,7 @@ function LabHeader({ run }: { run: LabRunView }) {
 
 /** 階の入口: 扉が開いて敵が現れる */
 function Gate({ run, onEnter, onLater }: { run: LabRunView; onEnter: () => void; onLater: () => void }) {
-  const boss = run.floor >= LAB_FLOORS
+  const boss = isBossFloor(run.floor)
   return (
     <motion.div className="lab-gate-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.97 }} data-testid="lab-gate">
       <div className={`lab-gate ${boss ? 'boss' : ''}`}>
@@ -255,7 +277,7 @@ function Gate({ run, onEnter, onLater }: { run: LabRunView; onEnter: () => void;
         </div>
         <div className="lab-door l" aria-hidden="true" />
         <div className="lab-door r" aria-hidden="true" />
-        <div className="lab-floor-tag">{boss ? '最上階 BOSS' : `${run.floor}階`}</div>
+        <div className="lab-floor-tag">{boss ? `${run.floor}階 BOSS` : `${run.floor}階`}</div>
       </div>
       <div className="lab-foe-name">{run.enemy.name}</div>
       <div className="lab-foe-trait">{run.trait}</div>
@@ -316,7 +338,7 @@ function Chest({ run, picked, onPick }: { run: LabRunView; picked: string | null
   return (
     <motion.div className="lab-chest" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} data-testid="lab-chest">
       <Confetti />
-      <div className="lab-title">🏆 踏破！ 時の宝箱から1つえらぼう</div>
+      <div className="lab-title">🏆 {run.floor}階のボスを撃破！ 時の宝箱から1つえらぼう</div>
       <div className="lab-chests">
         {run.chest.map((it, i) => (
           <motion.div
@@ -339,28 +361,31 @@ function Chest({ run, picked, onPick }: { run: LabRunView; picked: string | null
         ))}
       </div>
       <button className="skip" disabled={!!picked} onClick={() => onPick('gold')} data-testid="lab-take-gold">
-        持ち物がいっぱいなら💰で受け取る
+        持ち物がいっぱいなら💰で受け取る（えらぶと{run.floor + 1}階へ）
       </button>
     </motion.div>
   )
 }
 
-/** 結果 */
+/** 結果 (力尽きたとき) */
 function End({ run, onClose }: { run: LabRunView; onClose: () => void }) {
-  const win = run.status === 'cleared'
+  const reached = run.status === 'cleared' ? 3 : run.floor - 1
+  const record = reached > 0 && reached >= run.best
+  const items = run.reward?.items ?? (run.reward?.item ? [run.reward.item] : [])
   return (
     <motion.div className="lab-end" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} data-testid="lab-end">
-      {win && <Confetti />}
-      <div className={`lab-end-title ${win ? 'win' : 'lose'}`}>
-        {win ? '⏳' : '⌛'} <span className="grad">{win ? '時の迷宮 踏破！' : `${run.floor}階で力尽きた…`}</span>
+      {record && <Confetti />}
+      <div className={`lab-end-title ${record ? 'win' : 'lose'}`}>
+        {record ? '🏆' : '⌛'} <span className="grad">{reached}階まで突破{record ? '！ 自己ベスト' : ''}</span>
       </div>
+      {!record && <p className="result-sub">自己ベストは {run.best}階</p>}
       <div className="result-rewards">
         <span>💰 +{run.gold + (run.reward?.gold ?? 0)}</span>
-        {run.reward?.item && (
-          <div className="result-item">
-            <ItemCard item={run.reward.item} />
+        {items.map((it) => (
+          <div key={it.id} className="result-item">
+            <ItemCard item={it} />
           </div>
-        )}
+        ))}
       </div>
       {run.boons.length > 0 && (
         <div className="lab-end-boons">
@@ -371,7 +396,7 @@ function End({ run, onClose }: { run: LabRunView; onClose: () => void }) {
           ))}
         </div>
       )}
-      {!win && <p className="result-sub">💡 タスクを完了してから入ると、始めの体力が増えます（1件ごとに+{pct(LAB_TASK_HP)}）。また明日挑戦しよう</p>}
+      <p className="result-sub">💡 タスクを完了してから入ると、始めの体力が増えます（1件ごとに+{pct(LAB_TASK_HP)}）。キャラを育てるほど上の階まで行けます</p>
       <button className="pill-btn primary" onClick={onClose} data-testid="lab-close">
         閉じる
       </button>

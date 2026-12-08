@@ -70,3 +70,5 @@
 :root[data-theme='dark'] .tb-intent { background: rgba(255, 255, 255, 0.06); }
 :root[data-theme='dark'] .tb-intent.danger { color: #ff8a9e; }
 :root[data-theme='dark'] .tb-intent.calm { color: #69db7c; }
+/* 新しいコメントの数 (自分タブ) はダークでも目立たせる */
+:root[data-theme='dark'] .tab-count.comment { background: #e8467c; color: #fff; }

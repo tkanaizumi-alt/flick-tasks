@@ -80,6 +80,12 @@ const cm = await A.call(`/api/tasks/${t1.id}/comments`)
 check('コメント', cm.comments?.some((c) => c.text === 'E2E コメント' && !c.mine), cm)
 check('コメントの通知', (await A.call('/api/notifications')).notices?.some((n) => n.kind === 'comment'))
 check('一覧にコメント数', (await A.call('/api/tasks')).tasks.find((t) => t.id === t1.id)?.comments === 1)
+check('他の人のコメントは持ち主の一覧で新着になる', (await A.call('/api/tasks')).tasks.find((t) => t.id === t1.id)?.unreadComments === 1)
+check('他の人のタスクのコメントは既読にできない', (await B.call(`/api/tasks/${t1.id}/comments/read`, 'POST', {})).status === 404)
+await A.call(`/api/tasks/${t1.id}/comments/read`, 'POST', {})
+check('開いたら新着が消える', (await A.call('/api/tasks')).tasks.find((t) => t.id === t1.id)?.unreadComments === 0)
+await A.call(`/api/tasks/${t1.id}/comments`, 'POST', { text: 'E2E 自分の返事' })
+check('自分のコメントは新着にならない', (await A.call('/api/tasks')).tasks.find((t) => t.id === t1.id)?.unreadComments === 0)
 
 // 繰り返し
 const rec = await A.call(`/api/tasks/${t3.id}/recurring`, 'POST', { rule: 'daily' })
@@ -106,6 +112,17 @@ const mvp = await A.call('/api/mvp')
 check('先週の MVP', mvp.status === 200 && typeof mvp.week === 'string', mvp)
 check('季節イベント', (await A.call('/api/event')).status === 200)
 check('仲間になっていないペットは断る', (await A.call('/api/player/pet', 'POST', { pet: 'bird' })).status === 400)
+// (連れているペットは名前を変えられるので、bird を連れていないときだけ)
+if ((await A.call('/api/player')).player?.pet !== 'bird') check('仲間になっていないペットの名前は変えられない', (await A.call('/api/pets/bird/name', 'POST', { name: 'E2E' })).status === 400)
+{
+  const pa0 = (await A.call('/api/player')).player
+  if (pa0.achievements.length >= 1) {
+    const r = await A.call('/api/pets/chick/name', 'POST', { name: '  E2Eぴよ吉ちゃんですよー  ' })
+    check('ペットの名前を変えられる (前後の空白を除いて10文字まで)', r.player?.petNames?.chick === 'E2Eぴよ吉ちゃんで', r.player?.petNames)
+    const back = await A.call('/api/pets/chick/name', 'POST', { name: '' })
+    check('空にするともとの名前に戻る', !back.player?.petNames?.chick, back.player?.petNames)
+  }
+}
 const before = (await A.call('/api/player')).player
 if (before.gold >= 200) {
   const b = await A.call('/api/shop/boost', 'POST', {})
@@ -527,10 +544,10 @@ check('知らない種類は断る', (await B.call(`/api/tasks/${rt.id}/reaction
   check('倒していないボスとは再戦できない', (await A.call('/api/battle/turn', 'POST', { kind: 'rematch', stage: 999 })).status === 400)
 }
 
-// 時の迷宮 (1 日 1 回の 3 連戦)
+// 時の迷宮 (1 日 1 回。力尽きるまで登る。5 階ごとにボスと宝箱)
 {
   const s0 = await A.call('/api/labyrinth')
-  check('時の迷宮の入口', typeof s0.tasksToday === 'number' && typeof s0.hpBonus === 'number' && 'run' in s0, s0)
+  check('時の迷宮の入口', typeof s0.tasksToday === 'number' && typeof s0.best === 'number' && Array.isArray(s0.ranking) && 'run' in s0, s0)
   let run = s0.run
   if (!run) {
     const r = await A.call('/api/labyrinth/start', 'POST', {})
@@ -540,7 +557,8 @@ check('知らない種類は断る', (await B.call(`/api/tasks/${rt.id}/reaction
   check('1日に2回は入れない', (await A.call('/api/labyrinth/start', 'POST', {})).status === 400)
   if (run?.status === 'battle') check('バトル中は強化カードを選べない', (await A.call('/api/labyrinth/pick', 'POST', { choice: 'might' })).status === 400)
   let checkedPick = false
-  for (let i = 0; i < 200 && run && !['cleared', 'lost'].includes(run.status); i++) {
+  // 本番のデータを増やしすぎないよう、12 階で止める
+  for (let i = 0; i < 400 && run && run.status !== 'lost' && run.floor <= 12; i++) {
     if (run.status === 'battle') {
       const st = run.battle
       const a = st.next === 'heavy' ? 'guard' : st.hp < st.maxHp * 0.35 && st.potions > 0 ? 'heal' : st.gauge >= 100 ? 'skill' : 'attack'
@@ -557,16 +575,22 @@ check('知らない種類は断る', (await B.call(`/api/tasks/${rt.id}/reaction
       check('強化カードを選ぶと次の階へ', x.run?.floor === floor + 1 && x.run.boons.includes(run.offers[0]) && x.run.status === 'battle', x.run && { floor: x.run.floor, boons: x.run.boons })
       run = x.run
     } else if (run.status === 'chest') {
-      check('踏破の宝箱は 3 つ', run.chest.length === 3, run.chest)
+      check('ボスの階で宝箱は 3 つ', run.chest.length === 3 && run.floor % 5 === 0, run.chest)
+      const floor = run.floor
       const x = await A.call('/api/labyrinth/pick', 'POST', { choice: 'gold' })
-      check('宝箱の代わりに💰で受け取れる', x.run?.status === 'cleared' && x.run.reward?.gold > 0, x.run?.reward)
+      check('宝箱を開けると次の階へ (💰で受け取り)', x.run?.status === 'battle' && x.run.floor === floor + 1 && x.run.reward?.gold > 0, x.run && { floor: x.run.floor, reward: x.run.reward })
       run = x.run
     }
   }
-  check('時の迷宮が最後まで進む (踏破か力尽きる)', ['cleared', 'lost'].includes(run?.status), run?.status)
-  check('終わったあとは行動できない', (await A.call('/api/labyrinth/act', 'POST', { action: 'attack' })).status === 400)
-  const s1 = await A.call('/api/labyrinth')
-  check('みんなの今日の結果に出る', s1.today?.some((o) => o.me && o.status === run?.status), s1.today)
+  check('力尽きるまで登れる', run?.status === 'lost' || run?.floor > 12, run && { status: run.status, floor: run.floor })
+  if (run?.status === 'lost') {
+    check('力尽きたあとは行動できない', (await A.call('/api/labyrinth/act', 'POST', { action: 'attack' })).status === 400)
+    const s1 = await A.call('/api/labyrinth')
+    const reached = run.floor - 1
+    check('自己ベストに突破した階が残る', s1.best >= reached && (reached === 0 || s1.ranking.some((r) => r.me && r.best === s1.best)), { best: s1.best, reached })
+    check('プロフィールに迷宮の最高記録', (await A.call('/api/player')).player?.labBest === s1.best)
+    check('みんなの今日の結果に出る', s1.today?.some((o) => o.me && o.status === 'lost'), s1.today)
+  }
 }
 
 // ミッションのまとめて受け取り・隠し要素の「？？？」の数

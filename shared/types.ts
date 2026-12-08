@@ -72,6 +72,8 @@ export interface Task {
   recurring?: { id: string; rule: string } | null
   /** コメントの数 */
   comments?: number
+  /** 持ち主がまだ読んでいない、他の人のコメントの数 */
+  unreadComments?: number
   /** 他の人からのリアクション (誰が・どれを) */
   reactions?: { kind: ReactionKind; user: Ref }[]
   /** このタスクの前に待っている依頼 (自分が出した依頼) */

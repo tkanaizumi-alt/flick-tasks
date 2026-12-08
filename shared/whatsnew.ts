@@ -2,12 +2,14 @@
  * 「新しくなったこと」のお知らせ。VERSION を上げると、まだ見ていない人に一度だけ出る。
  * action があれば「試す」ボタンでその画面を開く
  */
-export const WHATS_NEW_VERSION = '2026-11-26'
+export const WHATS_NEW_VERSION = '2026-12-08'
 
 export type WhatsNewAction = 'history' | 'templates' | 'people' | 'calendar' | 'game'
 
 export const WHATS_NEW: { icon: string; title: string; desc: string; action?: WhatsNewAction; button?: string; game?: boolean }[] = [
-  { icon: '⏳', title: '時の迷宮', desc: '1日1回の3連戦ダンジョン。勝つたびに強化カードを1枚えらび、3階のボスを倒すと迷宮限定の「時の装備」が手に入ります。その日に完了したタスクが多いほど、始めの体力が増えます', action: 'game', button: '冒険を開く', game: true },
+  { icon: '💬', title: '新しいコメントを見逃さない', desc: '自分のタスクにコメントがつくと、自分の画面の帯・カードの「新着」・自分タブの数字で知らせます。開くと既読に' },
+  { icon: '⏳', title: '時の迷宮はどこまで登れるかに', desc: '力尽きるまで登るダンジョンになりました。5階ごとにボスと時の宝箱。自己ベストはプロフィールに出て、みんなの記録も見られます', action: 'game', button: '冒険を開く', game: true },
+  { icon: '🐣', title: 'ペットに名前を付けられる', desc: '冒険の「育成」で、連れているペットの ✏️ から好きな名前に', action: 'game', button: '冒険を開く', game: true },
   { icon: '🌌', title: 'ステージ100まで（シークレット）', desc: 'ステージ30の先に、100まで隠しステージが続きます。地図には倒したボスと次のボスだけが出て、倒すたびに道がのびます。100の先は無限の塔', action: 'game', button: '冒険を開く', game: true },
   { icon: '💎', title: '装備はレア度が大事に', desc: '同じステージの装備なら、1つ上のレア度の+0は下のレア度の+10に負けません（UR > SR+10）。今の装備も新しい強さに計算し直しました。バトルのキャラは丸い枠のない姿に', action: 'game', button: '冒険を開く', game: true },
   { icon: '🎬', title: 'バトルが動画のように', desc: '画面が大きくなり、駆け寄って斬る・火球が飛ぶ・必殺技のカットイン・倒すと敵が砕ける、などの演出が付きました。オートは ⏩ で早送り', action: 'game', button: '冒険を開く', game: true },

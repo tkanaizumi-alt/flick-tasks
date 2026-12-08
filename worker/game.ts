@@ -35,6 +35,8 @@ import {
   srChestRarity,
   type ShopId,
   REFORGE_GOLD,
+  petName,
+  cleanPetName,
   DEFAULT_MERGE,
   type MergeOptions,
   reforgeStats,
@@ -103,7 +105,7 @@ const toItem = (r: any): Item => ({
 
 export async function getPlayer(db: D1Database, userId: string): Promise<PlayerState> {
   await db.prepare('INSERT OR IGNORE INTO players (user_id, updated_at) VALUES (?, ?)').bind(userId, Date.now()).run()
-  const [row, skills, items, jobRows, achRows, skinRows, treatRow, petRows] = await db.batch([
+  const [row, skills, items, jobRows, achRows, skinRows, treatRow, petRows, petNameRows] = await db.batch([
     db.prepare('SELECT * FROM players WHERE user_id = ?').bind(userId),
     db.prepare('SELECT skill_id FROM player_skills WHERE user_id = ?').bind(userId),
     db.prepare('SELECT * FROM items WHERE user_id = ? ORDER BY created_at DESC').bind(userId),
@@ -112,6 +114,7 @@ export async function getPlayer(db: D1Database, userId: string): Promise<PlayerS
     db.prepare('SELECT skin_id FROM owned_skins WHERE user_id = ?').bind(userId),
     db.prepare('SELECT 1 FROM treats WHERE user_id = ? AND day = ?').bind(userId, jstToday()),
     db.prepare('SELECT pet_id, level FROM pet_levels WHERE user_id = ?').bind(userId),
+    db.prepare('SELECT pet_id, name FROM pet_names WHERE user_id = ?').bind(userId),
   ])
   const achievements = (achRows.results as any[]).map((a) => ({ id: a.achievement_id as string, at: a.unlocked_at as number }))
   const r = row.results[0] as any
@@ -149,7 +152,9 @@ export async function getPlayer(db: D1Database, userId: string): Promise<PlayerS
     skin: r.skin && (SKIN_MAP[r.skin] || EVENT_SKIN_MAP[r.skin]) ? r.skin : null,
     pet: r.pet && PET_MAP[r.pet] ? r.pet : null,
     petLevels: Object.fromEntries((petRows.results as any[]).map((x) => [x.pet_id as string, x.level as number])),
+    petNames: Object.fromEntries((petNameRows.results as any[]).map((x) => [x.pet_id as string, x.name as string])),
     codexClaimed: r.codex_claimed ?? 0,
+    labBest: r.lab_best ?? 0,
     boostLeft: r.boost_left ?? 0,
     bonusSp: r.bonus_sp ?? 0,
     seedWeek: r.seed_week ?? null,
@@ -291,7 +296,7 @@ function taskExtras(p: PlayerState) {
   if (pet && (pet.xp || pet.gold)) {
     const lv = p.petLevels?.[pet.id] ?? 1
     const b = petBonus(pet, lv)
-    list.push({ label: `${pet.emoji}${pet.name}${lv > 1 ? `★${lv}` : ''}`, xp: b.xp, gold: b.gold })
+    list.push({ label: `${pet.emoji}${petName(p, pet)}${lv > 1 ? `★${lv}` : ''}`, xp: b.xp, gold: b.gold })
   }
   const ev = activeEvent(jstToday())
   if (ev) list.push({ label: `${ev.icon}${ev.name} +${Math.round(EVENT_XP * 100)}%`, xp: EVENT_XP })
@@ -312,6 +317,26 @@ export async function setPet(db: D1Database, userId: string, pet: string | null)
     if (!petUnlocked(def, achievementCount(p), stats)) return { error: `${def.need.label}で仲間になります` }
   }
   await db.prepare('UPDATE players SET pet = ?, updated_at = ? WHERE user_id = ?').bind(pet, Date.now(), userId).run()
+  return { player: await getPlayer(db, userId) }
+}
+
+/** ペットの名前を付ける (仲間になっているペットだけ)。空ならもとの名前に戻す */
+export async function renamePet(db: D1Database, userId: string, petId: string, raw: unknown) {
+  const def = PET_MAP[petId]
+  if (!def) return { error: '存在しないペット' }
+  const p = await getPlayer(db, userId)
+  // 連れているペットか、仲間になっているペット
+  if (p.pet !== petId) {
+    const stats = def.need.stat === 'achievements' ? null : await achievementStats(db, userId)
+    if (!petUnlocked(def, achievementCount(p), stats)) return { error: `${def.need.label}で仲間になります` }
+  }
+  const name = cleanPetName(raw)
+  if (!name || name === def.name) await db.prepare('DELETE FROM pet_names WHERE user_id = ? AND pet_id = ?').bind(userId, petId).run()
+  else
+    await db
+      .prepare('INSERT INTO pet_names (user_id, pet_id, name) VALUES (?, ?, ?) ON CONFLICT (user_id, pet_id) DO UPDATE SET name = excluded.name')
+      .bind(userId, petId, name)
+      .run()
   return { player: await getPlayer(db, userId) }
 }
 
@@ -337,7 +362,7 @@ export async function evolvePet(db: D1Database, userId: string, petId: string) {
       .bind(userId, petId, lv + 1),
   ])
   if (!r[0].meta.changes) return { error: 'もう一度お試しください' }
-  await logActivity(db, userId, 'pet', `${def.emoji}${def.name}が★${lv + 1}に進化`).run()
+  await logActivity(db, userId, 'pet', `${def.emoji}${petName(p, def)}が★${lv + 1}に進化`).run()
   return { player: await getPlayer(db, userId), level: lv + 1 }
 }
 
@@ -922,6 +947,8 @@ export async function purgeOldDone(db: D1Database) {
     db.prepare('DELETE FROM turn_battles WHERE created_at < ?').bind(now - 2 * 86400000),
     // 時の迷宮: 踏破した記録 (実績に使う) は残し、終わらなかったものは 1 週間で消す
     db.prepare("DELETE FROM labyrinth_runs WHERE status <> 'cleared' AND created_at < ?").bind(now - 7 * 86400000),
+    // 消えたタスクのコメントの既読
+    db.prepare('DELETE FROM comment_reads WHERE task_id NOT IN (SELECT id FROM tasks)'),
   ])
   return res.meta.changes ?? 0
 }

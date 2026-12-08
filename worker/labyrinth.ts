@@ -11,7 +11,7 @@ import { effectiveStats, invMax, jstDayStart, jstToday, type BattleStats } from 
 import { TB_POTIONS, canAct, turnBattle, type TbState, type TurnAction } from '../shared/turn'
 import {
   BOON_MAP,
-  LAB_FLOORS,
+  isBossFloor,
   boonOffers,
   floorSeed,
   labChest,
@@ -61,7 +61,7 @@ function floorSetup(r: Row) {
   const snap = JSON.parse(r.snapshot) as BattleStats
   const boons = list(r.boons)
   const stats = labStats(snap, boons, r.tasks)
-  const enemy = labEnemy(snap, r.stage, r.seed, r.floor)
+  const enemy = labEnemy(r.seed, r.floor)
   const opts = labOptions(r.seed, r.floor, boons, r.hp, r.potions)
   return { stats, enemy, opts, boons }
 }
@@ -71,7 +71,7 @@ const battleOf = (r: Row): TbState => {
 }
 
 /** 画面に返す迷宮のようす */
-function view(r: Row): LabRunView {
+function view(r: Row, best = 0): LabRunView {
   const f = floorSetup(r)
   const maxHp = effectiveStats(f.stats).hp
   const foe = labFoe(r.seed, r.floor)
@@ -80,6 +80,7 @@ function view(r: Row): LabRunView {
     day: r.day,
     status: r.status,
     floor: r.floor,
+    best,
     boons: f.boons,
     tasks: r.tasks,
     hp: r.hp,
@@ -90,30 +91,38 @@ function view(r: Row): LabRunView {
     trait: foe.trait,
     battle: r.status === 'battle' ? battleOf(r) : null,
     offers: r.status === 'choose' ? boonOffers(r.seed, r.floor, f.boons) : [],
-    chest: r.status === 'chest' ? labChest(r.seed, r.stage) : [],
+    chest: r.status === 'chest' ? labChest(r.seed, r.stage, r.floor) : [],
     reward: r.reward ? JSON.parse(r.reward) : null,
   }
 }
+
+/** 迷宮の最高記録 (突破した階) */
+const bestOf = async (db: D1Database, me: string) => (await db.prepare('SELECT lab_best FROM players WHERE user_id = ?').bind(me).first<{ lab_best: number }>())?.lab_best ?? 0
 
 const todayRow = (db: D1Database, me: string) => db.prepare('SELECT * FROM labyrinth_runs WHERE user_id = ? AND day = ?').bind(me, jstToday()).first<Row>()
 
 /** 迷宮の入口: 今日の挑戦のようす・今日のタスクの体力アップ・みんなの今日の結果 */
 export async function labState(env: Env, me: string): Promise<LabInfo> {
   const db = env.DB
-  const [row, tasks, others] = await Promise.all([
+  const [row, tasks, others, bests] = await Promise.all([
     todayRow(db, me),
     tasksToday(db, me),
     db
       .prepare('SELECT r.user_id, r.status, r.floor, u.display_name, u.name, u.email FROM labyrinth_runs r JOIN users u ON u.id = r.user_id WHERE r.day = ? ORDER BY r.updated_at')
       .bind(jstToday())
       .all<{ user_id: string; status: LabStatus; floor: number; display_name: string | null; name: string | null; email: string }>(),
+    // みんなの最高記録
+    db
+      .prepare('SELECT p.user_id, p.lab_best, u.display_name, u.name, u.email FROM players p JOIN users u ON u.id = p.user_id WHERE p.lab_best > 0 ORDER BY p.lab_best DESC')
+      .all<{ user_id: string; lab_best: number; display_name: string | null; name: string | null; email: string }>(),
   ])
-  const clears = await db.prepare("SELECT COUNT(*) AS n FROM labyrinth_runs WHERE user_id = ? AND status = 'cleared'").bind(me).first<{ n: number }>()
+  const best = bests.results.find((b) => b.user_id === me)?.lab_best ?? 0
   return {
-    run: row ? view(row) : null,
+    run: row ? view(row, best) : null,
     tasksToday: tasks,
     hpBonus: labTaskHp(tasks),
-    clears: clears?.n ?? 0,
+    best,
+    ranking: bests.results.filter((b) => isAllowed(env, b.email)).map((b) => ({ id: b.user_id, name: displayName(b), best: b.lab_best, me: b.user_id === me })),
     // 今日挑戦したメンバー (自分も含む)
     today: others.results
       .filter((o) => isAllowed(env, o.email))
@@ -144,10 +153,10 @@ export async function labStart(env: Env, me: string) {
     db.prepare('UPDATE daily SET battles = battles + 1 WHERE user_id = ? AND day = ? AND changes() > 0').bind(me, day),
   ])
   if (!r[0].meta.changes) return { error: '今日の時の迷宮は挑戦済みです。また明日' }
-  return { run: view((await todayRow(db, me))!) }
+  return { run: view((await todayRow(db, me))!, await bestOf(db, me)) }
 }
 
-/** 1 ターン進める。勝てば💰と次の強化カード (3 階なら踏破の宝箱)、負ければ終わり */
+/** 1 ターン進める。勝てば💰と次の強化カード (5 階ごとのボスなら時の宝箱)、負ければ終わり */
 export async function labAct(env: Env, me: string, action: TurnAction) {
   const db = env.DB
   const row = await todayRow(db, me)
@@ -162,8 +171,8 @@ export async function labAct(env: Env, me: string, action: TurnAction) {
   let next: Partial<Row> = { actions: actions.join(',') }
   let gold = 0
   if (state.done && state.win) {
-    gold = labFloorGold(row.stage, row.floor, list(row.boons))
-    next = { ...next, status: row.floor >= LAB_FLOORS ? 'chest' : 'choose', hp: state.hp, potions: state.potions, gold: row.gold + gold }
+    gold = labFloorGold(row.floor, list(row.boons))
+    next = { ...next, status: isBossFloor(row.floor) ? 'chest' : 'choose', hp: state.hp, potions: state.potions, gold: row.gold + gold }
   } else if (state.done) {
     next = { ...next, status: 'lost', hp: 0 }
   }
@@ -174,17 +183,22 @@ export async function labAct(env: Env, me: string, action: TurnAction) {
     )
     .bind(next.actions!, next.status ?? row.status, next.hp ?? row.hp, next.potions ?? row.potions, next.gold ?? row.gold, now, row.id, row.actions, 'battle')
   // 💰は進められたときだけ (同じ batch で、直前の更新が効いたときだけ足す)
-  const res = await db.batch([upd, ...(gold ? [db.prepare('UPDATE players SET gold = gold + ?, updated_at = ? WHERE user_id = ? AND changes() > 0').bind(gold, now, me)] : [])])
+  const res = await db.batch([
+    upd,
+    // 勝ったら💰と最高記録 (突破した階)
+    ...(gold ? [db.prepare('UPDATE players SET gold = gold + ?, lab_best = MAX(lab_best, ?), updated_at = ? WHERE user_id = ? AND changes() > 0').bind(gold, row.floor, now, me)] : []),
+  ])
   if (!res[0].meta.changes) return { error: 'もう一度お試しください' }
   if (gold) await track(db, me, 'labyrinth_floor', gold).run()
-  if (next.status === 'lost') await logActivity(db, me, 'labyrinth', `⏳ 時の迷宮 ${row.floor}階で力尽きた`).run()
+  const best = await bestOf(db, me)
+  if (next.status === 'lost') await logActivity(db, me, 'labyrinth', `⏳ 時の迷宮 ${row.floor - 1}階まで突破${row.floor - 1 >= best && row.floor > 1 ? '（自己ベスト）' : ''}`).run()
   const after = { ...row, ...next } as Row
   // 終わったバトルは、画面で最後のターンを見せるために返す
-  return { run: { ...view(after), battle: state }, gold, player: state.done ? await getPlayer(db, me) : undefined }
+  return { run: { ...view(after, best), battle: state }, gold, player: state.done ? await getPlayer(db, me) : undefined }
 }
 
 /**
- * 強化カードを選んで次の階へ / 踏破の宝箱から 1 つ選ぶ。
+ * 強化カードを選んで次の階へ / ボスの宝箱から 1 つ選んで次の階へ。
  * choice: 強化カードの ID、または宝箱の番号 ('0'〜'2')。持ち物がいっぱいなら 'gold' で💰にかえられる
  */
 export async function labPick(env: Env, me: string, choice: string) {
@@ -206,33 +220,35 @@ export async function labPick(env: Env, me: string, choice: string) {
       .bind(nextBoons.join(','), hp, potions, now, row.id, row.boons)
       .run()
     if (!upd.meta.changes) return { error: 'もう一度お試しください' }
-    return { run: view((await todayRow(db, me))!) }
+    return { run: view((await todayRow(db, me))!, await bestOf(db, me)) }
   }
   if (row.status === 'chest') {
     const p = await getPlayer(db, me)
-    const items = labChest(row.seed, row.stage)
+    const items = labChest(row.seed, row.stage, row.floor)
     const stmts: D1PreparedStatement[] = []
-    let reward: { item?: unknown; gold?: number }
+    // この迷宮で手に入れたもの (宝箱ごとに足していく)
+    const prev = (row.reward ? JSON.parse(row.reward) : {}) as { items?: unknown[]; gold?: number }
+    let reward: { items?: unknown[]; gold?: number }
     if (choice === 'gold') {
-      const gold = labFloorGold(row.stage, LAB_FLOORS, list(row.boons))
+      const gold = labFloorGold(row.floor, list(row.boons))
       stmts.push(db.prepare('UPDATE players SET gold = gold + ?, updated_at = ? WHERE user_id = ?').bind(gold, now, me))
-      reward = { gold }
+      reward = { ...prev, gold: (prev.gold ?? 0) + gold }
     } else {
       const i = Number(choice)
       if (!Number.isInteger(i) || !items[i]) return { error: 'その宝箱は選べません' }
       if (p.items.length >= invMax(p)) return { error: '持ち物がいっぱいです。売るか合成して空けるか、💰で受け取ってください' }
       const ins = insertItemFor(db, me, items[i])
       stmts.push(ins.stmt, logActivity(db, me, 'item', `${ins.item.rarity} ${ins.item.name}`))
-      reward = { item: ins.item }
+      reward = { ...prev, items: [...(prev.items ?? []), ins.item] }
     }
-    // 宝箱を開けるのは 1 回だけ (先に状態を変えられたときだけ中身を入れる)
+    // 宝箱を開けるのは 1 回だけ (先に状態を変えられたときだけ中身を入れる)。開けたら次の階へ
     const upd = await db
-      .prepare("UPDATE labyrinth_runs SET status = 'cleared', reward = ?, updated_at = ? WHERE id = ? AND status = 'chest'")
-      .bind(JSON.stringify(reward), now, row.id)
+      .prepare("UPDATE labyrinth_runs SET status = 'battle', floor = floor + 1, actions = '', reward = ?, updated_at = ? WHERE id = ? AND status = 'chest' AND floor = ?")
+      .bind(JSON.stringify(reward), now, row.id, row.floor)
       .run()
     if (!upd.meta.changes) return { error: 'もう一度お試しください' }
-    await db.batch([...stmts, logActivity(db, me, 'labyrinth', '⏳ 時の迷宮を踏破'), track(db, me, 'labyrinth_clear', reward.gold ?? 0)])
-    return { run: view((await todayRow(db, me))!), player: await getPlayer(db, me) }
+    await db.batch([...stmts, logActivity(db, me, 'labyrinth', `⏳ 時の迷宮 ${row.floor}階のボスを撃破`), track(db, me, 'labyrinth_boss', choice === 'gold' ? labFloorGold(row.floor, list(row.boons)) : 0)])
+    return { run: view((await todayRow(db, me))!, await bestOf(db, me)), player: await getPlayer(db, me) }
   }
   return { error: 'いまは選ぶものがありません' }
 }

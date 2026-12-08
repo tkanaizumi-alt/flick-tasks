@@ -10,7 +10,7 @@ const when = (t: number) => {
 }
 
 /** タスクへのコメント (自分のタスクにも他の人のタスクにも書ける) */
-export function Comments({ taskId, onCount, toast, onXp }: { taskId: string; onCount?: (n: number) => void; toast?: (text: string) => void; onXp?: (xp: XpChange | null) => void }) {
+export function Comments({ taskId, onCount, toast, onXp, fresh = 0 }: { taskId: string; onCount?: (n: number) => void; toast?: (text: string) => void; onXp?: (xp: XpChange | null) => void; fresh?: number }) {
   const [list, setList] = useState<Comment[] | null>(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -69,18 +69,30 @@ export function Comments({ taskId, onCount, toast, onXp }: { taskId: string; onC
     }
   }
 
+  // 新着があるときは、読み込めたらコメント欄までスクロールする (詳細の下のほうにあるため)
+  const box = useRef<HTMLDivElement>(null)
+  const scrolled = useRef(false)
+  useEffect(() => {
+    if (!fresh || !list?.length || scrolled.current) return
+    scrolled.current = true
+    setTimeout(() => box.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350)
+  }, [list, fresh])
+  // 新着: 他の人のコメントのうち、新しいほうから fresh 件
+  const freshIds = new Set((list ?? []).filter((c) => !c.mine).slice(-fresh).map((c) => c.id))
+  if (!fresh) freshIds.clear()
   return (
-    <div className="comments" data-testid="comments">
+    <div className="comments" ref={box} data-testid="comments">
       <div className="due-label">💬 コメント{list?.length ? ` ${list.length}` : ''}</div>
       {list && list.length > 0 && (
         <ul>
           {list.map((c) => (
-            <li key={c.id} data-testid="comment">
+            <li key={c.id} className={freshIds.has(c.id) ? 'fresh' : ''} data-testid="comment">
               <Avatar name={c.user.name} picture={c.user.picture} skin={c.user.skin} size={24} />
               <div className="comment-body">
                 <div className="comment-head">
                   <b>{c.user.name}</b>
                   <time>{when(c.createdAt)}</time>
+                  {freshIds.has(c.id) && <span className="comment-new">新着</span>}
                   {c.mine && (
                     <button className="comment-del" onClick={() => remove(c.id)} aria-label="コメントを削除">
                       ×
