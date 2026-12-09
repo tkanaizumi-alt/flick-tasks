@@ -7,6 +7,9 @@ import {
   CHEST_COUNTS,
   TEN_PULL,
   TEN_PULL_SR,
+  HUNDRED_PULL,
+  HUNDRED_ROOM,
+  UR_PITY,
   invMax,
   RARITY_ORDER,
   SKILLS,
@@ -26,7 +29,7 @@ import {
   type PlayerState,
   type StatKey,
 } from '../../shared/game'
-import { api, HttpError, type Mission } from '../api'
+import { api, HttpError, type ChestSold, type Mission } from '../api'
 import { store } from '../store'
 import { bestGear } from '../../shared/optimize'
 import { BattleModal } from '../components/BattleModal'
@@ -122,6 +125,8 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
   const me = { name, picture, skin: player.skin }
   const [reveal, setReveal] = useState<Item | null>(null)
   const [revealMany, setRevealMany] = useState<Item[] | null>(null)
+  /** 100 連で自動で売ったもの (まとめて開けた画面に出す) */
+  const [revealSold, setRevealSold] = useState<ChestSold | null>(null)
   const [merging, setMerging] = useState(false)
   const [mergeOpts, setMergeOptsState] = useState<MergeOptions>(() => ({ ...DEFAULT_MERGE, ...store.get<Partial<MergeOptions>>(MERGE_KEY, {}) }))
   const setMergeOpts = (patch: Partial<MergeOptions>) =>
@@ -381,20 +386,29 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
             <div className="chest-body">
               <div className="chest-title">宝箱</div>
               <div className="muted">N 69.5% ・ R 18% ・ SR 9% ・ SSR 3% ・ UR 0.5%</div>
-              <div className="chest-ten">🎰 {TEN_PULL}連ガチャは SR以上{TEN_PULL_SR}個確定</div>
+              <div className="chest-ten">🎰 {TEN_PULL}連は SR以上{TEN_PULL_SR}個確定 ・ {HUNDRED_PULL}連は SSR以上確定</div>
+              <div className="chest-pity" data-testid="chest-pity">
+                🌈 あと<b>{UR_PITY - (player.urPity ?? 0)}</b>回でUR確定
+                <span className="chest-pity-bar">
+                  <i style={{ width: `${((player.urPity ?? 0) / UR_PITY) * 100}%` }} />
+                </span>
+              </div>
+              <div className="muted chest-note">{HUNDRED_PULL}連はN・Rを自動で売ります（持ち物の空き{HUNDRED_ROOM}個から）</div>
             </div>
             <div className="chest-btns">
               {CHEST_COUNTS.map((n) => (
                 <button
                   key={n}
-                  className={`pill-btn ${n === 1 ? 'primary' : 'ten'}`}
-                  disabled={busy || player.gold < CHEST_COST * n || invMax(player) - player.items.length < n}
-                  data-testid={n === 1 ? 'open-chest' : 'open-chest-10'}
+                  className={`pill-btn ${n === 1 ? 'primary' : n === HUNDRED_PULL ? 'ten hundred' : 'ten'}`}
+                  disabled={busy || player.gold < CHEST_COST * n || invMax(player) - player.items.length < (n === HUNDRED_PULL ? HUNDRED_ROOM : n)}
+                  data-testid={n === 1 ? 'open-chest' : `open-chest-${n}`}
                   onClick={async () => {
                     const r = await run(() => api.chest(n))
                     if (!r) return
-                    if (r.items.length > 1) setRevealMany(r.items)
-                    else setReveal(r.item)
+                    if (r.items.length > 1 || r.sold) {
+                      setRevealSold(r.sold ?? null)
+                      setRevealMany(r.items)
+                    } else setReveal(r.item)
                   }}
                 >
                   {n > 1 && <small>{n}連</small>}💰{CHEST_COST * n}
@@ -409,7 +423,10 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
             onBuy={async (id, count = 1) => {
               const r = await run(() => api.buy(id, count))
               if (!r) return
-              if (r.items && r.items.length > 1) setRevealMany(r.items)
+              if (r.items && r.items.length > 1) {
+                setRevealSold(null)
+                setRevealMany(r.items)
+              }
               else if (r.item) setReveal(r.item)
               else toast(id === 'boost' ? 'XP2倍チケットを手に入れました' : id === 'bag' ? '持ち物の枠が増えました' : id === 'seed' ? '🌱 SPのタネでSPが1増えました' : 'みんなに差し入れしました 🍩')
             }}
@@ -430,7 +447,7 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
                 return (
                   <button key={s.key} className={`equip-slot ${item ? `r-${item.rarity}` : 'vacant'}`} onClick={() => item && setOpenItem(item)} data-testid={`slot-${s.key}`}>
                     <span className="slot-part">{s.label}</span>
-                    <GearIcon slot={s.key} rarity={item?.rarity} />
+                    <GearIcon slot={s.key} rarity={item?.rarity} name={item?.name} />
                     <span className="slot-label">{item?.name ?? 'なし'}</span>
                   </button>
                 )
@@ -862,7 +879,7 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
         )}
       </AnimatePresence>
       <AnimatePresence>{reveal && <ChestReveal item={reveal} onClose={() => setReveal(null)} />}</AnimatePresence>
-      <AnimatePresence>{revealMany && <ChestRevealMany items={revealMany} onClose={() => setRevealMany(null)} />}</AnimatePresence>
+      <AnimatePresence>{revealMany && <ChestRevealMany items={revealMany} sold={revealSold} onClose={() => setRevealMany(null)} />}</AnimatePresence>
       <AnimatePresence>
         {merging && mergePlan.length > 0 && (
           <MergeSheet

@@ -87,6 +87,7 @@ export interface PlayerState {
   petLevels?: Record<string, number> // ペットの ★ (無いものは ★1)
   petNames?: Record<string, string> // 自分で付けたペットの名前
   labBest?: number // 時の迷宮の最高記録 (突破した階)
+  urPity?: number // 宝箱で最後に UR が出てから開けた回数 (UR_PITY 回目で UR 確定)
   codexClaimed?: number // 図鑑のご褒美を受け取った数
 }
 
@@ -690,8 +691,46 @@ export const CHEST_COST = 100
 /** 10連ガチャ: 10 回まとめて開け、うち TEN_PULL_SR 個は SR 以上が確定 */
 export const TEN_PULL = 10
 export const TEN_PULL_SR = 1
-/** 宝箱を開けられる回数 (1 回か 10 連) */
-export const CHEST_COUNTS = [1, TEN_PULL] as const
+/** 100連ガチャ: 10 個ごとに SR 以上 1 個 (10連と同じ) に加えて、SSR 以上が 1 個確定 */
+export const HUNDRED_PULL = 100
+/** 100 連は N・R を自動で売る (持ち物に入るのは SR 以上)。開けるには持ち物の空きがこれだけ要る */
+export const HUNDRED_ROOM = 10
+/** 天井: 宝箱を開けて UR が出ないまま UR_PITY 回目になると UR 確定 (UR が出たら数え直し) */
+export const UR_PITY = 300
+/** 宝箱を開けられる回数 (1 回・10 連・100 連) */
+export const CHEST_COUNTS = [1, TEN_PULL, HUNDRED_PULL] as const
+/** SSR 以上確定の枠のレア度 (UR は 1/8) */
+export const ssrChestRarity = (r: number): Rarity => (r < 0.125 ? 'UR' : 'SSR')
+/** SR 以上確定の枠のレア度 (SR以上の宝箱と同じ: UR 2%・SSR 20%) */
+const srSure = (r: number): Rarity => (r < 0.02 ? 'UR' : r < 0.22 ? 'SSR' : 'SR')
+/**
+ * まとめて開けたときの 1 個ずつのレア度と、開けたあとの天井の数。
+ * pity = 最後に UR が出てから開けた回数。10 個ごとの最後は SR 以上、100 連の最後は (まだ出ていなければ) SSR 以上
+ */
+export function chestRarities(count: number, pity: number, r: () => number): { rarities: Rarity[]; pity: number } {
+  const out: Rarity[] = []
+  for (let k = 0; k < count; k++) {
+    pity++
+    let rarity: Rarity
+    if (pity >= UR_PITY) rarity = 'UR'
+    else if (count === HUNDRED_PULL && k === count - 1 && !out.some((x) => x === 'UR' || x === 'SSR')) rarity = ssrChestRarity(r())
+    else if (count >= TEN_PULL && k % TEN_PULL === TEN_PULL - 1) rarity = srSure(r())
+    else {
+      const roll = r()
+      rarity = RARITY_RATE.find(([, p]) => roll < p)![0]
+    }
+    if (rarity === 'UR') pity = 0
+    out.push(rarity)
+  }
+  return { rarities: out, pity }
+}
+/** 100 連で持ち物に入れるもの (SR 以上をいい順に、空きの数まで) と売るもの */
+export function hundredKeep<T extends { rarity: Rarity }>(items: T[], room: number) {
+  const good = items.filter((i) => i.rarity === 'UR' || i.rarity === 'SSR' || i.rarity === 'SR').sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity))
+  const keep = good.slice(0, Math.max(0, room))
+  const kept = new Set(keep)
+  return { keep, sell: items.filter((i) => !kept.has(i)) }
+}
 export const INVENTORY_MAX = 40
 export const SLOTS: { key: Slot; label: string }[] = [
   { key: 'head', label: '頭' },
@@ -776,37 +815,69 @@ export const EFFECT_POOL: Record<Slot, string[]> = {
 /** 部位・レア度ごとの名前 (レア度が上がるほど良い名前になる) */
 export const GEAR_NAMES: Record<Slot, Record<Rarity, string[]>> = {
   head: {
-    N: ['革の帽子', '鉄の兜', '布の頭巾', '木の兜'],
-    R: ['鉄の兜', '騎士の兜', '羽根付き帽子', '銀の髪飾り'],
-    SR: ['騎士の兜', '竜の兜', '魔導士の帽子', '月光のサークレット'],
-    SSR: ['竜の兜', '王者の冠', '天空の兜', '神々の冠'],
-    UR: ['創世の冠', '星詠みの宝冠', '虹のティアラ', '覇王の兜'],
+    N: ['革の帽子', '鉄の兜', '布の頭巾', '木の兜', '麦わら帽子', 'バンダナ'],
+    R: ['鉄の兜', '騎士の兜', '羽根付き帽子', '銀の髪飾り', '狩人の帽子', '青銅の兜', '風の羽根飾り'],
+    SR: ['騎士の兜', '竜の兜', '魔導士の帽子', '月光のサークレット', '桜の簪', '氷結の兜', '影の頭巾'],
+    SSR: ['竜の兜', '王者の冠', '天空の兜', '神々の冠', '炎帝の兜', '聖女のヴェール', '月読の冠'],
+    UR: ['創世の冠', '星詠みの宝冠', '虹のティアラ', '覇王の兜', '深淵の王冠', '日輪の冠'],
   },
   body: {
-    N: ['布の服', '革の鎧', '旅人のマント', '木の胸当て'],
-    R: ['革の鎧', '鋼の鎧', '鎖かたびら', '銀の胸当て'],
-    SR: ['鋼の鎧', '竜鱗の鎧', '魔法のローブ', '白銀の鎧'],
-    SSR: ['竜鱗の鎧', '聖なる鎧', '星屑のローブ', '神鉄の鎧'],
-    UR: ['創世の鎧', '天衣無縫', '虹の羽衣', '覇王の鎧'],
+    N: ['布の服', '革の鎧', '旅人のマント', '木の胸当て', '麻のシャツ', '作業着'],
+    R: ['革の鎧', '鋼の鎧', '鎖かたびら', '銀の胸当て', '狩人の外套', '青銅の鎧', '風のマント'],
+    SR: ['鋼の鎧', '竜鱗の鎧', '魔法のローブ', '白銀の鎧', '桜吹雪の羽織', '氷結の鎧', '影の装束'],
+    SSR: ['竜鱗の鎧', '聖なる鎧', '星屑のローブ', '神鉄の鎧', '炎帝の鎧', '聖女の法衣', '月読の衣'],
+    UR: ['創世の鎧', '天衣無縫', '虹の羽衣', '覇王の鎧', '深淵の鎧', '日輪の鎧'],
   },
   feet: {
-    N: ['布の靴', '革のブーツ', 'わらじ', '木靴'],
-    R: ['革のブーツ', '鉄の具足', '銀の靴', '旅人のブーツ'],
-    SR: ['鉄の具足', '疾風の靴', '忍びの足袋', '雷光のブーツ'],
-    SSR: ['疾風の靴', '天馬の靴', '神速のサンダル', '天空のブーツ'],
-    UR: ['創世の靴', '時を駆けるブーツ', '虹の翼靴', '覇王の具足'],
+    N: ['布の靴', '革のブーツ', 'わらじ', '木靴', 'サンダル', '長靴'],
+    R: ['革のブーツ', '鉄の具足', '銀の靴', '旅人のブーツ', '狩人のブーツ', '青銅の具足', '風の靴'],
+    SR: ['鉄の具足', '疾風の靴', '忍びの足袋', '雷光のブーツ', '桜の草履', '氷結のブーツ', '影の足袋'],
+    SSR: ['疾風の靴', '天馬の靴', '神速のサンダル', '天空のブーツ', '炎帝の具足', '聖女のサンダル', '月読の沓'],
+    UR: ['創世の靴', '時を駆けるブーツ', '虹の翼靴', '覇王の具足', '深淵の靴', '日輪の具足'],
   },
   weapon: {
-    N: ['木の剣', '鉄の剣', 'こんぼう', '銅のナイフ'],
-    R: ['鉄の剣', '炎の剣', '鋼の槍', '銀の斧'],
-    SR: ['炎の剣', '雷の槍', '氷の大剣', '魔弓アルテミス'],
-    SSR: ['雷の槍', '勇者の剣', '聖剣エクスカリバー', '神槍グングニル'],
-    UR: ['創世の剣', '星砕きの大剣', '虹の聖剣', '覇王の槍'],
+    N: ['木の剣', '鉄の剣', 'こんぼう', '銅のナイフ', 'ほうき', '石の斧', '竹槍', '木の弓', '樫の杖'],
+    R: ['鉄の剣', '炎の剣', '鋼の槍', '銀の斧', '狩人の弓', '青銅の剣', '風の短剣', '見習いの杖', '鉄の槌', '狩人の槍'],
+    SR: ['炎の剣', '雷の槍', '氷の大剣', '魔弓アルテミス', '桜花の刀', '氷結の槍', '影の手裏剣', '魔導士の杖', '戦斧', '鬼の金棒', '疾風の弓'],
+    SSR: ['雷の槍', '勇者の剣', '聖剣エクスカリバー', '神槍グングニル', '炎帝の大剣', '聖女の杖', '月読の弓', '巨人の斧', '賢者の杖', '暗殺者の短剣', '金剛の鎚'],
+    UR: ['創世の剣', '星砕きの大剣', '虹の聖剣', '覇王の槍', '深淵の魔剣', '日輪の刀', '天穹の弓', '世界樹の杖', '雷神の鎚'],
   },
 }
 
 /** 装備の強さはステージに比例して伸びる */
 export const gearPower = (rarity: Rarity, stage: number) => RARITY_MULT[rarity] * (1 + (stage - 1) * 0.12)
+
+// ---------- 武器の種類 (名前で決まる。種類ごとに伸びる強さが違う) ----------
+export type WeaponKind = 'sword' | 'spear' | 'bow' | 'axe' | 'staff' | 'dagger' | 'hammer'
+export const WEAPON_KINDS: Record<WeaponKind, { label: string; desc: string }> = {
+  sword: { label: '剣', desc: 'バランス型。会心率が付くこともある' },
+  spear: { label: '槍', desc: '攻撃に加えて体力も付く' },
+  bow: { label: '弓', desc: '攻撃は控えめで、会心率が必ず付く' },
+  axe: { label: '斧', desc: '攻撃がいちばん高い' },
+  staff: { label: '杖', desc: '攻撃は控えめで、回復が付く' },
+  dagger: { label: '短剣', desc: '攻撃は低めで、会心率が高い' },
+  hammer: { label: '槌', desc: '攻撃に加えて体力が多めに付く' },
+}
+/** 武器の名前 → 種類 (「手裏剣」は剣ではなく短剣、のように先に見るものから) */
+export function weaponKind(name: string): WeaponKind {
+  if (name.includes('弓')) return 'bow'
+  if (name.includes('槍') || name.includes('グングニル')) return 'spear'
+  if (name.includes('斧')) return 'axe'
+  if (name.includes('杖') || name.includes('ほうき')) return 'staff'
+  if (/短剣|ナイフ|手裏剣/.test(name)) return 'dagger'
+  if (/こんぼう|金棒|鎚|槌/.test(name)) return 'hammer'
+  return 'sword'
+}
+/** 武器の種類ごとの強さ (装備の強さに掛ける)。critChance は会心率が付く確率 (剣は N には付かない) */
+const WEAPON_STATS: Record<WeaponKind, { atk: number; crit?: number; critChance?: number; hp?: number; heal?: number }> = {
+  sword: { atk: 2.2, crit: 1.1, critChance: 0.5 },
+  spear: { atk: 2.2, hp: 4 },
+  bow: { atk: 1.8, crit: 1.6, critChance: 1 },
+  axe: { atk: 2.75 },
+  staff: { atk: 1.8, heal: 1.2 },
+  dagger: { atk: 1.6, crit: 2.0, critChance: 1 },
+  hammer: { atk: 2.0, hp: 7 },
+}
 
 /** 宝箱から装備を 1 つ生成 */
 export function rollItem(seed: number, stage: number, forceRarity?: Rarity, forceSlot?: Slot): Omit<Item, 'id'> {
@@ -821,8 +892,11 @@ export function rollItem(seed: number, stage: number, forceRarity?: Rarity, forc
   const j = () => 0.97 + r() * 0.06
   const st = { atk: 0, hp: 0, crit: 0, heal: 0 }
   if (slot === 'weapon') {
-    st.atk = Math.round(2.2 * power * j())
-    if (rarity !== 'N' && r() < 0.5) st.crit = Math.round(1.1 * power * j())
+    const w = WEAPON_STATS[weaponKind(name)]
+    st.atk = Math.round(w.atk * power * j())
+    if (w.crit && (w.critChance === 1 || (rarity !== 'N' && r() < (w.critChance ?? 0)))) st.crit = Math.round(w.crit * power * j())
+    if (w.hp) st.hp = Math.round(w.hp * power * j())
+    if (w.heal) st.heal = Math.round(w.heal * power * j())
   } else if (slot === 'head') {
     st.hp = Math.round(5 * power * j())
     st.crit = Math.round(1.3 * power * j())
@@ -872,6 +946,17 @@ export const GEAR_SETS: GearSet[] = [
   { id: 'genesis', name: '創世の装備', pieces: ['創世の冠', '創世の鎧', '創世の靴', '創世の剣'], atk: 0.12, hp: 0.06 },
   { id: 'overlord', name: '覇王の装備', pieces: ['覇王の兜', '覇王の鎧', '覇王の具足', '覇王の槍'], hp: 0.12, guard: 0.92 },
   { id: 'rainbow', name: '虹の装備', pieces: ['虹のティアラ', '虹の羽衣', '虹の翼靴', '虹の聖剣'], crit: 8, critDmg: 0.3 },
+  { id: 'hunter', name: '狩人の装備', pieces: ['狩人の帽子', '狩人の外套', '狩人のブーツ', '狩人の弓'], atk: 0.05, crit: 3 },
+  { id: 'bronze', name: '青銅の装備', pieces: ['青銅の兜', '青銅の鎧', '青銅の具足', '青銅の剣'], hp: 0.08 },
+  { id: 'wind', name: '風の装備', pieces: ['風の羽根飾り', '風のマント', '風の靴', '風の短剣'], atk: 0.03, crit: 5 },
+  { id: 'sakura', name: '桜の装備', pieces: ['桜の簪', '桜吹雪の羽織', '桜の草履', '桜花の刀'], crit: 6, critDmg: 0.2 },
+  { id: 'frost', name: '氷結の装備', pieces: ['氷結の兜', '氷結の鎧', '氷結のブーツ', '氷結の槍'], hp: 0.08, guard: 0.95 },
+  { id: 'shadow', name: '影の装備', pieces: ['影の頭巾', '影の装束', '影の足袋', '影の手裏剣'], atk: 0.07, crit: 4 },
+  { id: 'flame', name: '炎帝の装備', pieces: ['炎帝の兜', '炎帝の鎧', '炎帝の具足', '炎帝の大剣'], atk: 0.1, critDmg: 0.1 },
+  { id: 'saint', name: '聖女の装備', pieces: ['聖女のヴェール', '聖女の法衣', '聖女のサンダル', '聖女の杖'], hp: 0.1, guard: 0.95 },
+  { id: 'moon', name: '月読の装備', pieces: ['月読の冠', '月読の衣', '月読の沓', '月読の弓'], crit: 6, critDmg: 0.25 },
+  { id: 'abyss', name: '深淵の装備', pieces: ['深淵の王冠', '深淵の鎧', '深淵の靴', '深淵の魔剣'], atk: 0.14, critDmg: 0.2 },
+  { id: 'sun', name: '日輪の装備', pieces: ['日輪の冠', '日輪の鎧', '日輪の具足', '日輪の刀'], atk: 0.08, hp: 0.1, crit: 5 },
   // 時の迷宮でしか出ない装備 (shared/labyrinth.ts の TIME_GEAR)
   { id: 'time', name: '時の装備', pieces: ['時の冠', '時の衣', '時の靴', '時の剣'], atk: 0.08, hp: 0.08, crit: 5 },
 ]

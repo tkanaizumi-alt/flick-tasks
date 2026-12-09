@@ -80,7 +80,7 @@ describe('デイリーミッション', () => {
 })
 
 describe('装備', () => {
-  it('部位・レア度ごとに 4 種類の名前が出る', () => {
+  it('部位・レア度ごとに 6 種類以上の名前が出る', () => {
     const names = new Map<string, Set<string>>()
     for (let i = 1; i < 30000; i++) {
       const it = rollItem((i * 2654435761) >>> 0, 3)
@@ -88,7 +88,7 @@ describe('装備', () => {
       names.set(k, (names.get(k) ?? new Set()).add(it.name))
     }
     expect(names.size).toBe(20) // 4 部位 × 5 レア度 (N・R・SR・SSR・UR)
-    for (const set of names.values()) expect(set.size).toBe(4)
+    for (const set of names.values()) expect(set.size).toBeGreaterThanOrEqual(6)
   })
   it('同じ種なら同じ装備・同じ戦闘結果 (再現できる)', () => {
     expect(rollItem(42, 5)).toEqual(rollItem(42, 5))
@@ -145,13 +145,15 @@ describe('@名前', () => {
 describe('称号の色', () => {
   it('どの実績にも難しさがあり、レジェンドは一番難しいものだけ', () => {
     expect(ACHIEVEMENTS.every((a) => a.tier && TIERS[a.tier])).toBe(true)
-    expect(ACHIEVEMENTS.filter((a) => a.tier === 4).map((a) => a.id).sort()).toEqual(['codex100', 'h_days100', 'h_hero', 'h_lab25', 'h_stage100', 'stage30', 'streak30'])
+    expect(ACHIEVEMENTS.filter((a) => a.tier === 4).map((a) => a.id).sort()).toEqual(['codex100', 'done500', 'h_chest1000', 'h_days100', 'h_hero', 'h_lab25', 'h_lab40', 'h_stage100', 'lv50', 'stage30', 'streak30'])
     // 連続ではなく、完了した日の合計で数える
     expect(ACHIEVEMENTS.find((a) => a.id === 'streak7')!.stat).toBe('days')
     expect(ACHIEVEMENTS.find((a) => a.id === 'streak30')!.stat).toBe('days')
     // 隠し実績は ID が重ならない
     expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length)
-    expect(ACHIEVEMENTS.filter((a) => a.hidden).length).toBe(17)
+    expect(ACHIEVEMENTS.filter((a) => a.hidden).length).toBe(26)
+    // 7 日連続を条件にするものは無い (ペットも)
+    expect(ACHIEVEMENTS.some((a) => a.stat === 'bestStreak' && a.goal >= 7)).toBe(false)
     expect(tierClass('first')).toBe('t-bronze')
     expect(tierClass('stage30')).toBe('t-legend')
     expect(tierClass(null)).toBe('t-bronze')

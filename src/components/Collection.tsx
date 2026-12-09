@@ -158,7 +158,7 @@ export function CodexPanel({ player, onPlayer, toast }: { player: PlayerState; o
               <ul className="codex-grid">
                 {s.entries.map((e) => (
                   <li key={e.id} className={`codex-cell ${e.got ? 'got' : ''} ${e.rarity ? `r-${e.rarity}` : ''}`} title={e.got ? e.name : '？？？'}>
-                    <span className="codex-icon">{e.slot ? e.got ? <GearIcon slot={e.slot} rarity={e.rarity} size={26} /> : '❔' : e.got ? e.icon : '❔'}</span>
+                    <span className="codex-icon">{e.slot ? e.got ? <GearIcon slot={e.slot} rarity={e.rarity} name={e.name} size={26} /> : '❔' : e.got ? e.icon : '❔'}</span>
                     <span className="codex-name">{e.got ? e.name : '？？？'}</span>
                   </li>
                 ))}

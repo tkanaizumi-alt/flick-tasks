@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import { m as motion } from 'motion/react'
-import { effectLabel, RARITY_ORDER, RARITY_SELL, REROLL_GOLD, SET_NEED, SLOTS, setEffectLabel, setOf, type Item } from '../../shared/game'
+import { effectLabel, RARITY_ORDER, WEAPON_KINDS, weaponKind, RARITY_SELL, REROLL_GOLD, SET_NEED, SLOTS, setEffectLabel, setOf, type Item } from '../../shared/game'
 import { PLUS_MAX, enhanceGold, enhanceTo, higherRarity, lowerRarity, type MergeOptions, type MergeStep, REFORGE_GOLD, reforgeStats } from '../../shared/extras'
 import { GearIcon } from './GearIcon'
+import type { ChestSold } from '../api'
 
-const slotLabel = (i: Pick<Item, 'slot'>) => SLOTS.find((s) => s.key === i.slot)?.label ?? ''
+const slotLabel = (i: Pick<Item, 'slot' | 'name'>) => {
+  const label = SLOTS.find((s) => s.key === i.slot)?.label ?? ''
+  return i.slot === 'weapon' ? `${label}・${WEAPON_KINDS[weaponKind(i.name)].label}` : label
+}
 const statText = (i: Pick<Item, 'atk' | 'hp' | 'crit' | 'heal'>) =>
   [i.atk && `攻撃+${i.atk}`, i.hp && `体力+${i.hp}`, i.crit && `会心+${i.crit}%`, i.heal && `回復+${i.heal}`].filter(Boolean).join(' ')
 
@@ -12,7 +16,7 @@ export function ItemCard({ item, equipped, onClick }: { item: Item; equipped?: b
   return (
     <button className={`item-card r-${item.rarity} ${equipped ? 'eq' : ''}`} onClick={onClick} data-testid="item" aria-label={`${item.rarity} ${item.name}`}>
       <span className="item-rarity">{item.rarity}</span>
-      <GearIcon slot={item.slot} rarity={item.rarity} />
+      <GearIcon slot={item.slot} rarity={item.rarity} name={item.name} />
       <span className="item-name">
         {item.name}
         {item.plus ? <b className="item-plus">+{item.plus}</b> : null}
@@ -62,7 +66,7 @@ export function ChestReveal({ item, onClose }: { item: Item; onClose: () => void
             <div className="rays" aria-hidden="true" />
             <div className="reveal-rarity">{item.rarity}</div>
             <div className="reveal-icon">
-              <GearIcon slot={item.slot} rarity={item.rarity} size={64} />
+              <GearIcon slot={item.slot} rarity={item.rarity} name={item.name} size={64} />
             </div>
             <div className="reveal-name">{item.name}</div>
             <div className="reveal-slot">{slotLabel(item)}</div>
@@ -79,9 +83,11 @@ export function ChestReveal({ item, onClose }: { item: Item; onClose: () => void
 }
 
 /** まとめて開けた宝箱: 一番いいものの光で揺れる → 開くと中身を一覧 (いい順) */
-export function ChestRevealMany({ items, onClose }: { items: Item[]; onClose: () => void }) {
+export function ChestRevealMany({ items, sold, onClose }: { items: Item[]; sold?: ChestSold | null; onClose: () => void }) {
   const sorted = [...items].sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity))
-  const best = sorted[0]
+  // 100 連で全部売った (持ち物に入ったものが無い) ときは、売ったものの一番いいレア度で演出する
+  const soldBest = RARITY_ORDER.find((r) => (sold?.counts[r] ?? 0) > 0) ?? 'N'
+  const best = sorted[0] ?? { rarity: soldBest }
   const rare = best.rarity === 'UR' || best.rarity === 'SSR' || best.rarity === 'SR'
   const top = best.rarity === 'UR' || best.rarity === 'SSR'
   const [open, setOpen] = useState(false)
@@ -93,14 +99,15 @@ export function ChestRevealMany({ items, onClose }: { items: Item[]; onClose: ()
     if (open && rare) navigator.vibrate?.(best.rarity === 'UR' ? [40, 40, 40, 40, 40, 40, 200] : best.rarity === 'SSR' ? [30, 40, 30, 40, 120] : [20, 40, 20])
   }, [open, rare, best.rarity])
   // レア度ごとの数 (UR 1・SSR 2 … のように)
-  const counts = RARITY_ORDER.map((r) => [r, items.filter((i) => i.rarity === r).length] as const).filter(([, n]) => n > 0)
+  const counts = RARITY_ORDER.map((r) => [r, items.filter((i) => i.rarity === r).length + (sold?.counts[r] ?? 0)] as const).filter(([, n]) => n > 0)
+  const total = items.length + Object.values(sold?.counts ?? {}).reduce((a, n) => a + (n ?? 0), 0)
   return (
     <>
       <motion.div className="scrim" onClick={open ? onClose : undefined} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
       <motion.div className="reveal" data-testid="chest-reveal" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
         {!open ? (
           <div className={`chest-shake ${rare ? 'rare' : ''} ${top ? 'ssr' : ''} ${best.rarity === 'UR' ? 'ur' : ''}`} onClick={() => setOpen(true)}>
-            🎁<span className="chest-count">×{items.length}</span>
+            🎁<span className="chest-count">×{total}</span>
           </div>
         ) : (
           <div className={`reveal-card multi glass r-${best.rarity} ${rare ? 'rare' : ''}`} data-testid="reveal-card">
@@ -115,7 +122,7 @@ export function ChestRevealMany({ items, onClose }: { items: Item[]; onClose: ()
               </>
             )}
             <div className="rays" aria-hidden="true" />
-            <div className="reveal-rarity">{items.length}個 手に入れました</div>
+            <div className="reveal-rarity">{total}個 手に入れました</div>
             <div className="multi-counts">
               {counts.map(([r, n]) => (
                 <span key={r} className={`multi-count r-${r}`}>
@@ -123,11 +130,16 @@ export function ChestRevealMany({ items, onClose }: { items: Item[]; onClose: ()
                 </span>
               ))}
             </div>
+            {sold && (
+              <div className="multi-sold" data-testid="reveal-sold">
+                💰 {RARITY_ORDER.filter((r) => sold.counts[r]).map((r) => `${r}×${sold.counts[r]}`).join('・')} は自動で売りました（+{sold.gold}）
+              </div>
+            )}
             <ul className="multi-grid" data-testid="reveal-items">
               {sorted.map((i, k) => (
-                <motion.li key={i.id} className={`multi-item r-${i.rarity}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: k * 0.05 }} title={`${i.name}（${slotLabel(i)}）${statText(i)}`}>
+                <motion.li key={i.id} className={`multi-item r-${i.rarity}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(k * 0.05, 1.2) }} title={`${i.name}（${slotLabel(i)}）${statText(i)}`}>
                   <span className="multi-rarity">{i.rarity}</span>
-                  <GearIcon slot={i.slot} rarity={i.rarity} size={30} />
+                  <GearIcon slot={i.slot} rarity={i.rarity} name={i.name} size={30} />
                   <span className="multi-name">{i.name}</span>
                   {i.effect && <span className="item-fx">✦</span>}
                 </motion.li>
@@ -169,7 +181,7 @@ export function MergeSheet({ plan, opts, busy, onClose, onMerge }: { plan: Merge
         <ul className="merge-list" data-testid="merge-plan">
           {plan.map((s) => (
             <li key={s.target.id} className={`merge-row r-${s.target.rarity}`}>
-              <GearIcon slot={s.target.slot} rarity={s.target.rarity} size={26} />
+              <GearIcon slot={s.target.slot} rarity={s.target.rarity} name={s.target.name} size={26} />
               <span className="merge-body">
                 <span className="merge-name">
                   <span className="item-rarity inline">{s.target.rarity}</span> {s.target.name}
@@ -248,7 +260,7 @@ export function ItemSheet({ item, equipped, current, busy, onClose, onEquip, onS
         </div>
         <div className={`is-head r-${item.rarity}`}>
           <span className="is-icon">
-            <GearIcon slot={item.slot} rarity={item.rarity} size={40} />
+            <GearIcon slot={item.slot} rarity={item.rarity} name={item.name} size={40} />
           </span>
           <div>
             <div className="is-name">
@@ -312,7 +324,7 @@ export function ItemSheet({ item, equipped, current, busy, onClose, onEquip, onS
             {materials.map((m) => (
               <li key={m.id}>
                 <button className={`mat r-${m.rarity}`} disabled={busy} onClick={() => onEnhance('item', m.id)} data-testid="enhance-material">
-                  <GearIcon slot={m.slot} rarity={m.rarity} size={22} />
+                  <GearIcon slot={m.slot} rarity={m.rarity} name={m.name} size={22} />
                   <span className="mat-name">
                     <span className="item-rarity inline">{m.rarity}</span> {m.name}
                     {m.plus ? <b className="item-plus">+{m.plus}</b> : null}

@@ -48,7 +48,10 @@ import {
   CHEST_COST,
   CHEST_COUNTS,
   TEN_PULL,
-  TEN_PULL_SR,
+  HUNDRED_PULL,
+  HUNDRED_ROOM,
+  chestRarities,
+  hundredKeep,
   ACTIVITY_KEEP_DAYS,
   DONE_KEEP_DAYS,
   HISTORY_KEEP_DAYS,
@@ -155,6 +158,7 @@ export async function getPlayer(db: D1Database, userId: string): Promise<PlayerS
     petNames: Object.fromEntries((petNameRows.results as any[]).map((x) => [x.pet_id as string, x.name as string])),
     codexClaimed: r.codex_claimed ?? 0,
     labBest: r.lab_best ?? 0,
+    urPity: r.ur_pity ?? 0,
     boostLeft: r.boost_left ?? 0,
     bonusSp: r.bonus_sp ?? 0,
     seedWeek: r.seed_week ?? null,
@@ -757,35 +761,61 @@ export function stageWin(db: D1Database, userId: string, p: PlayerState, enemy: 
 
 /** まとめ買いの回数の確認と、足りないときの理由 */
 function chestCheck(p: PlayerState, count: number, unit: number) {
-  if (!(CHEST_COUNTS as readonly number[]).includes(count)) return { error: `1回か${TEN_PULL}連で開けられます` }
+  if (!(CHEST_COUNTS as readonly number[]).includes(count)) return { error: `1回・${TEN_PULL}連・${HUNDRED_PULL}連で開けられます` }
   if (p.gold < unit * count) return { error: 'ゴールドが足りません' }
   const room = invMax(p) - p.items.length
   if (room <= 0) return { error: '持ち物がいっぱいです' }
-  if (room < count) return { error: `持ち物の空きが足りません（あと${room}個）` }
+  // 100 連は N・R を自動で売るので、空きは HUNDRED_ROOM 個あればよい
+  const need = count === HUNDRED_PULL ? HUNDRED_ROOM : count
+  if (room < need) return { error: `持ち物の空きが足りません（あと${room}個。${count}連は${need}個要ります）` }
   return null
 }
 
-/** 宝箱を開ける。10 連は最後の TEN_PULL_SR 個が SR 以上確定 (書き込みは 1 回の batch) */
+/**
+ * 宝箱を開ける (書き込みは 1 回の batch)。10 個ごとに SR 以上が 1 個、100 連はさらに SSR 以上が 1 個確定。
+ * UR が出ないまま UR_PITY 回目は UR 確定 (天井)。100 連は N・R と、空きに入りきらない分を自動で売る
+ */
 export async function openChest(db: D1Database, userId: string, count = 1) {
   const p = await getPlayer(db, userId)
   const bad = chestCheck(p, count, CHEST_COST)
   if (bad) return bad
   const cost = CHEST_COST * count
-  const sure = count === TEN_PULL ? TEN_PULL_SR : 0
-  const ins = Array.from({ length: count }, (_, k) =>
-    insertItem(db, userId, k >= count - sure ? rollItem(seed(), p.stage, srChestRarity(rand())) : rollItem(seed(), p.stage)),
-  )
-  const day = jstDayStart(Date.now())
+  const pity0 = p.urPity ?? 0
+  const { rarities, pity } = chestRarities(count, pity0, rand)
+  const rolled = rarities.map((r) => rollItem(seed(), p.stage, r))
+  const { keep, sell } = count === HUNDRED_PULL ? hundredKeep(rolled, invMax(p) - p.items.length) : { keep: rolled, sell: [] as typeof rolled }
+  const ins = keep.map((it) => insertItem(db, userId, it))
+  const soldGold = sell.reduce((a, i) => a + RARITY_SELL[i.rarity], 0)
+  const now = Date.now()
+  const day = jstDayStart(now)
   await ensureDaily(db, userId, day)
-  await db.batch([
-    db.prepare('UPDATE players SET gold = gold - ?, updated_at = ? WHERE user_id = ? AND gold >= ?').bind(cost, Date.now(), userId, cost),
+  // 先にゴールドと天井の数を書き換える。天井の数が読んだときのままのときだけ (同時に開けて数がずれないように)
+  const paid = await db
+    .prepare('UPDATE players SET gold = gold - ? + ?, ur_pity = ?, updated_at = ? WHERE user_id = ? AND gold >= ? AND ur_pity = ?')
+    .bind(cost, soldGold, pity, now, userId, cost, pity0)
+    .run()
+  if (!paid.meta.changes) return { error: 'もう一度開けてください' }
+  const rest = [
     ...ins.map((i) => i.stmt),
+    // 売った装備も図鑑には載せる
+    ...[...new Set(sell.map((i) => i.name))].map((name) => db.prepare('INSERT OR IGNORE INTO codex (user_id, name, created_at) VALUES (?, ?, ?)').bind(userId, name, now)),
     db.prepare('UPDATE daily SET chests = chests + ? WHERE user_id = ? AND day = ?').bind(count, userId, day),
     ...(count === TEN_PULL ? [db.prepare('UPDATE players SET ten_pulls = ten_pulls + 1 WHERE user_id = ?').bind(userId)] : []),
-    ...ins.flatMap((i) => itemActivity(db, userId, i.item)),
-  ])
+    ...(count === HUNDRED_PULL ? [db.prepare('UPDATE players SET hundred_pulls = hundred_pulls + 1 WHERE user_id = ?').bind(userId)] : []),
+    // 100 連は SR が多いので、みんなの「最近の動き」には SSR 以上だけ流す
+    ...ins.flatMap((i) => (count === HUNDRED_PULL && i.item.rarity === 'SR' ? [] : itemActivity(db, userId, i.item))),
+  ]
+  try {
+    await db.batch(rest)
+  } catch (e) {
+    // 装備を入れられなかった: ゴールドと天井の数を戻す
+    await db.prepare('UPDATE players SET gold = gold + ? - ?, ur_pity = ? WHERE user_id = ?').bind(cost, soldGold, pity0, userId).run()
+    throw e
+  }
   const items = ins.map((i) => i.item)
-  return { item: items[0], items, player: await getPlayer(db, userId) }
+  const soldCounts: Partial<Record<Rarity, number>> = {}
+  for (const i of sell) soldCounts[i.rarity] = (soldCounts[i.rarity] ?? 0) + 1
+  return { item: items[0], items, sold: sell.length ? { counts: soldCounts, gold: soldGold } : null, player: await getPlayer(db, userId) }
 }
 
 export async function equipItem(db: D1Database, userId: string, itemId: string, on: boolean) {

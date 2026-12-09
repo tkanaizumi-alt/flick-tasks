@@ -51,7 +51,7 @@ export async function achievementStats(db: D1Database, userId: string): Promise<
       .bind(userId),
     // 手伝い (進める) と、困っている人へのコメント (rescue) は分けて数える
     db.prepare("SELECT SUM(kind <> 'rescue') AS n, SUM(kind = 'rescue') AS rescues FROM helps WHERE user_id = ?").bind(userId),
-    db.prepare('SELECT xp, stage, gold, ten_pulls FROM players WHERE user_id = ?').bind(userId),
+    db.prepare('SELECT xp, stage, gold, ten_pulls, hundred_pulls FROM players WHERE user_id = ?').bind(userId),
     db.prepare("SELECT SUM(rarity IN ('SSR', 'UR')) AS n, SUM(rarity = 'UR') AS ur, MAX(plus) AS plus FROM items WHERE user_id = ?").bind(userId),
     db
       .prepare(`SELECT MAX(n) AS n FROM (SELECT COUNT(*) AS n FROM tasks WHERE user_id = ? AND status = 'done' AND xp_awarded > 0 GROUP BY CAST((done_at + ${JST}) / ${DAY} AS INTEGER))`)
@@ -119,6 +119,7 @@ export async function achievementStats(db: D1Database, userId: string): Promise<
     bonusDays: m.bonusDays ?? 0,
     chests: m.chests ?? 0,
     tenPulls: p.ten_pulls ?? 0,
+    hundredPulls: p.hundred_pulls ?? 0,
     ontime: a.ontime ?? 0,
     rescues: (helps.results[0] as any)?.rescues ?? 0,
     codex: codex.pct,

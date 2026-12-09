@@ -1,10 +1,16 @@
 import type { Activity, AttentionItem, Comment, Flag, Notice, Person, ReactionKind, RequestItem, Status, Task, User } from '../shared/types'
-import type { BattleResult, Enemy, Item, MissionDef, PlayerState, Slot, StatKey, Weight } from '../shared/game'
+import type { BattleResult, Enemy, Item, MissionDef, PlayerState, Rarity, Slot, StatKey, Weight } from '../shared/game'
 import type { AchievementDef, AchievementStats } from '../shared/achievements'
 import type { ClientFeature } from '../shared/usage'
 import type { TbState, TurnAction } from '../shared/turn'
 import type { LabInfo, LabRunView } from '../shared/labyrinth'
 import type { MergeOptions } from '../shared/extras'
+
+/** 100 連で自動で売ったもの (レア度ごとの数と、もらったゴールド) */
+export interface ChestSold {
+  counts: Partial<Record<Rarity, number>>
+  gold: number
+}
 
 export interface XpChange {
   amount: number
@@ -94,7 +100,7 @@ export const api = {
     }),
   bulk: (ids: string[], action: { status: Status } | { delete: true }) =>
     req<{ tasks?: Task[]; xp?: XpChange | null }>('/api/tasks/bulk', { method: 'POST', json: { ids, ...action } }),
-  chest: (count = 1) => req<{ item: Item; items: Item[]; player: PlayerState }>('/api/chest', { method: 'POST', json: { count } }),
+  chest: (count = 1) => req<{ item: Item; items: Item[]; sold: ChestSold | null; player: PlayerState }>('/api/chest', { method: 'POST', json: { count } }),
   equipSet: (equipped: Partial<Record<Slot, string | null>>) => req<{ player: PlayerState }>('/api/equip-set', { method: 'POST', json: { equipped } }),
   equip: (id: string, on: boolean) => req<{ player: PlayerState }>(`/api/items/${id}/equip`, { method: 'POST', json: { on } }),
   sell: (id: string) => req<{ player: PlayerState }>(`/api/items/${id}/sell`, { method: 'POST', json: {} }),

@@ -29,10 +29,11 @@ export interface AchievementStats {
   bonusDays: number // ミッションの宝箱 (ボーナス) を受け取った日数
   chests: number // 宝箱を開けた回数 (10 連は 10 回)
   tenPulls: number // 10 連ガチャを回した回数
+  hundredPulls: number // 100 連ガチャを回した回数
+  sets: number // 今発動しているセット効果の数
   ontime: number // 期限つきのタスクを期限内に完了した数
   rescues: number // 困っている人のタスクにコメントして助けた回数
   codex: number // 図鑑をうめた割合 (%)
-  sets: number // 今発動しているセット効果の数
   petMax: number // いちばん進化させたペットの ★
   coops: number // 協力クエストの報酬を受け取った回数
   labBest: number // 時の迷宮で突破した一番上の階
@@ -100,6 +101,36 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'codex50', name: '図鑑の旅人', icon: '📖', desc: '図鑑を50%うめる', stat: 'codex', goal: 50, tier: 2 },
   { id: 'codex100', name: '図鑑マスター', icon: '📚', desc: '図鑑を100%うめる', stat: 'codex', goal: 100, tier: 4 },
   { id: 'skin_all', name: 'コレクター', icon: '🎨', desc: 'ゴールドで買えるスキンを全部そろえる', stat: 'paidSkins', goal: 6, tier: 3 },
+  // ---- 12/9 に追加 ----
+  { id: 'done100', name: '一人前', icon: '📙', desc: 'タスクを100件完了', stat: 'done', goal: 100, tier: 2 },
+  { id: 'done500', name: '仕事の神', icon: '📚', desc: 'タスクを500件完了', stat: 'done', goal: 500, tier: 4 },
+  { id: 'days50', name: '積み重ね', icon: '🧱', desc: 'タスクを完了した日が合計50日', stat: 'days', goal: 50, tier: 3 },
+  { id: 'big50', name: '大物食い', icon: '🦈', desc: '「大」以上のタスクを50件完了', stat: 'big', goal: 50, tier: 3 },
+  { id: 'early50', name: '朝の達人', icon: '☀️', desc: '朝10時までに50件完了', stat: 'early', goal: 50, tier: 3 },
+  { id: 'ontime100', name: '納期の守護者', icon: '🛡️', desc: '期限つきのタスクを期限内に100件完了', stat: 'ontime', goal: 100, tier: 3 },
+  { id: 'help100', name: '縁の下の力持ち', icon: '🏋️', desc: '他の人のタスクを100回進める', stat: 'helps', goal: 100, tier: 3 },
+  { id: 'req20', name: '指名の多い人', icon: '📮', desc: '依頼されたタスクを20件完了', stat: 'requests', goal: 20, tier: 3 },
+  { id: 'comment10', name: 'ひとこと添える', icon: '✍️', desc: 'コメントを10件書く', stat: 'comments', goal: 10, tier: 1 },
+  { id: 'react10', name: 'いいね名人', icon: '👏', desc: 'リアクションを10回付ける', stat: 'reactions', goal: 10, tier: 1 },
+  { id: 'rescue10', name: '救援隊長', icon: '⛑️', desc: '困っている人のタスクに10回コメントで助ける', stat: 'rescues', goal: 10, tier: 2 },
+  { id: 'lv10', name: '一人前の冒険者', icon: '🎗️', desc: 'レベル10になる', stat: 'level', goal: 10, tier: 1 },
+  { id: 'lv30', name: '歴戦の勇士', icon: '🏅', desc: 'レベル30になる', stat: 'level', goal: 30, tier: 3 },
+  { id: 'lv50', name: '生ける伝説', icon: '🐉', desc: 'レベル50になる', stat: 'level', goal: 50, tier: 4 },
+  { id: 'stage20', name: '歴戦の冒険者', icon: '⚔️', desc: 'ステージ20をクリア', stat: 'cleared', goal: 20, tier: 3 },
+  { id: 'hundred1', name: '豪運の百連', icon: '💫', desc: '宝箱の100連ガチャを回す', stat: 'hundredPulls', goal: 1, tier: 2 },
+  { id: 'chest100', name: '宝の山', icon: '💰', desc: '宝箱を100回開ける（10連は10回）', stat: 'chests', goal: 100, tier: 2 },
+  { id: 'chest500', name: '財宝王', icon: '🏴‍☠️', desc: '宝箱を500回開ける（100連は100回）', stat: 'chests', goal: 500, tier: 3 },
+  { id: 'ssr5', name: 'SSRコレクター', icon: '✨', desc: 'SSR以上の装備を5個持つ', stat: 'ssr', goal: 5, tier: 3 },
+  { id: 'ur3', name: '虹の収集家', icon: '🌈', desc: 'URの装備を3個持つ', stat: 'ur', goal: 3, tier: 3 },
+  { id: 'plus5', name: '鍛冶見習い', icon: '⚒️', desc: '装備を+5まで強化する', stat: 'maxPlus', goal: 5, tier: 1 },
+  { id: 'ten10', name: 'ガチャ好き', icon: '🎲', desc: '宝箱の10連ガチャを10回回す', stat: 'tenPulls', goal: 10, tier: 2 },
+  { id: 'pet2', name: '育て上手', icon: '🐣', desc: 'ペットを★2まで進化させる', stat: 'petMax', goal: 2, tier: 2 },
+  { id: 'codex25', name: '図鑑の入口', icon: '🔖', desc: '図鑑を25%うめる', stat: 'codex', goal: 25, tier: 1 },
+  { id: 'codex75', name: '図鑑の探究者', icon: '🔍', desc: '図鑑を75%うめる', stat: 'codex', goal: 75, tier: 3 },
+  { id: 'coop3', name: '息の合う仲間', icon: '🤝', desc: '協力クエストの報酬を3回受け取る', stat: 'coops', goal: 3, tier: 2 },
+  { id: 'lab10f', name: '迷宮の探索者', icon: '🧭', desc: '時の迷宮で10階を突破', stat: 'labBest', goal: 10, tier: 2 },
+  { id: 'lab20', name: '時を越える者', icon: '⌛', desc: '時の迷宮で20階を突破', stat: 'labBest', goal: 20, tier: 3 },
+  { id: 'bonus5', name: 'コツコツ派', icon: '🎁', desc: 'ミッションの宝箱を5日受け取る', stat: 'bonusDays', goal: 5, tier: 1 },
 ]
 /** 隠し実績 (取るまで「？？？」) */
 export const HIDDEN_ACHIEVEMENTS: AchievementDef[] = [
@@ -117,6 +148,15 @@ export const HIDDEN_ACHIEVEMENTS: AchievementDef[] = [
   { id: 'h_plus10', name: '鍛冶の極み', icon: '🔨', desc: '装備を+10まで強化する', stat: 'maxPlus', goal: 10, tier: 3, hidden: true },
   { id: 'h_rich', name: '大富豪', icon: '💎', desc: 'ゴールドを5000貯める', stat: 'gold', goal: 5000, tier: 3, hidden: true },
   { id: 'h_perfect', name: '皆勤賞', icon: '🗓️', desc: 'ミッションの宝箱を20日受け取る', stat: 'bonusDays', goal: 20, tier: 2, hidden: true },
+  { id: 'h_hundred5', name: '百連の覇者', icon: '🎇', desc: '宝箱の100連ガチャを5回回す', stat: 'hundredPulls', goal: 5, tier: 3, hidden: true },
+  { id: 'h_chest1000', name: '宝の海を泳ぐ者', icon: '🐳', desc: '宝箱を1000回開ける', stat: 'chests', goal: 1000, tier: 4, hidden: true },
+  { id: 'h_rush25', name: '疾風迅雷', icon: '🌩️', desc: '1日に25件完了', stat: 'maxDay', goal: 25, tier: 3, hidden: true },
+  { id: 'h_night50', name: '夜の支配者', icon: '🌙', desc: '夜22時〜朝4時に50件完了', stat: 'night', goal: 50, tier: 3, hidden: true },
+  { id: 'h_weekend50', name: '休日の英雄', icon: '🏝️', desc: '土日に50件完了', stat: 'weekend', goal: 50, tier: 3, hidden: true },
+  { id: 'h_ten50', name: '回し続ける者', icon: '🔁', desc: '宝箱の10連ガチャを50回回す', stat: 'tenPulls', goal: 50, tier: 3, hidden: true },
+  { id: 'h_rich20k', name: '黄金郷の主', icon: '👑', desc: 'ゴールドを20000貯める', stat: 'gold', goal: 20000, tier: 3, hidden: true },
+  { id: 'h_secret6', name: '秘伝の大家', icon: '🗝️', desc: '隠しスキルを6つ覚える', stat: 'secretSkills', goal: 6, tier: 3, hidden: true },
+  { id: 'h_lab40', name: '永劫の旅人', icon: '♾️', desc: '時の迷宮で40階を突破', stat: 'labBest', goal: 40, tier: 4, hidden: true },
 ]
 ACHIEVEMENTS.push(...HIDDEN_ACHIEVEMENTS)
 

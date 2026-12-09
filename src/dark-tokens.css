@@ -72,3 +72,5 @@
 :root[data-theme='dark'] .tb-intent.calm { color: #69db7c; }
 /* 新しいコメントの数 (自分タブ) はダークでも目立たせる */
 :root[data-theme='dark'] .tab-count.comment { background: #e8467c; color: #fff; }
+:root[data-theme='dark'] .chest-pity { color: #c4a0ff; }
+:root[data-theme='dark'] .multi-sold { color: #ffd66b; }

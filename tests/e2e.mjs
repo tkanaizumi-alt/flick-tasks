@@ -111,9 +111,11 @@ check('レイド', raid.boss?.hp > 0 && raid.ranking?.some((p) => p.id === meA.i
 const mvp = await A.call('/api/mvp')
 check('先週の MVP', mvp.status === 200 && typeof mvp.week === 'string', mvp)
 check('季節イベント', (await A.call('/api/event')).status === 200)
-check('仲間になっていないペットは断る', (await A.call('/api/player/pet', 'POST', { pet: 'bird' })).status === 400)
-// (連れているペットは名前を変えられるので、bird を連れていないときだけ)
-if ((await A.call('/api/player')).player?.pet !== 'bird') check('仲間になっていないペットの名前は変えられない', (await A.call('/api/pets/bird/name', 'POST', { name: 'E2E' })).status === 400)
+// bird (ルーシー) は実績 16 個で仲間になる。まだ仲間でないときだけ確かめる
+if ((await A.call('/api/player')).player.achievements.length < 16) {
+  check('仲間になっていないペットは断る', (await A.call('/api/player/pet', 'POST', { pet: 'bird' })).status === 400)
+  check('仲間になっていないペットの名前は変えられない', (await A.call('/api/pets/bird/name', 'POST', { name: 'E2E' })).status === 400)
+}
 {
   const pa0 = (await A.call('/api/player')).player
   if (pa0.achievements.length >= 1) {
@@ -380,18 +382,37 @@ check('知らない種類は断る', (await B.call(`/api/tasks/${rt.id}/reaction
 
 // 宝箱の 10 連ガチャ (SR 以上 1 個確定)
 {
-  check('宝箱は1回か10連だけ', (await A.call('/api/chest', 'POST', { count: 5 })).status === 400)
+  check('宝箱は1回・10連・100連だけ', (await A.call('/api/chest', 'POST', { count: 5 })).status === 400)
   const p0 = (await A.call('/api/player')).player
   const room = 40 + (p0.invExtra ?? 0) - p0.items.length
   const r = await A.call('/api/chest', 'POST', { count: 10 })
   if (p0.gold >= 1000 && room >= 10) {
     check('10連で10個', r.items?.length === 10 && r.player.gold === p0.gold - 1000, { n: r.items?.length })
     check('10連はSR以上が1個確定', r.items.some((i) => ['SR', 'SSR', 'UR'].includes(i.rarity)), r.items.map((i) => i.rarity))
+    const ur = r.items.some((i) => i.rarity === 'UR')
+    check('宝箱を開けると天井の数が進む (URが出たら数え直し)', ur ? r.player.urPity < 10 : r.player.urPity === (p0.urPity ?? 0) + 10, { before: p0.urPity, after: r.player.urPity })
     const me = await A.call('/api/player')
     check('10連を回すと実績「一攫千金」', me.player.achievements.some((a) => a.id === 'ten1') && me.stats.tenPulls >= 1, me.stats)
     check('宝箱を開けた回数は10連を10回と数える', me.stats.chests >= 10, me.stats.chests)
   } else {
     check('10連が買えないときは断る', r.status === 400, r)
+  }
+}
+
+// 宝箱の 100 連 (SSR 以上確定・N と R は自動で売る)
+{
+  const p0 = (await A.call('/api/player')).player
+  const room = 40 + (p0.invExtra ?? 0) - p0.items.length
+  const r = await A.call('/api/chest', 'POST', { count: 100 })
+  if (p0.gold >= 10000 && room >= 10) {
+    const sold = Object.values(r.sold?.counts ?? {}).reduce((a, n) => a + n, 0)
+    check('100連で100個 (持ち物に入る分と売った分)', r.items.length + sold === 100 && r.items.length <= room, { items: r.items.length, sold })
+    check('100連はSSR以上が確定で、持ち物に入るのはSR以上', r.items.some((i) => ['SSR', 'UR'].includes(i.rarity)) && r.items.every((i) => ['SR', 'SSR', 'UR'].includes(i.rarity)), r.items.map((i) => i.rarity))
+    check('100連で売った分のゴールドが返る', r.player.gold === p0.gold - 10000 + (r.sold?.gold ?? 0), { before: p0.gold, after: r.player.gold, sold: r.sold })
+    const me = await A.call('/api/player')
+    check('100連を回すと実績「豪運の百連」', me.player.achievements.some((a) => a.id === 'hundred1') && me.stats.hundredPulls >= 1, me.stats.hundredPulls)
+  } else {
+    check('100連が買えないときは断る', r.status === 400, r)
   }
 }
 

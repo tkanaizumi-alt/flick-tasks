@@ -182,7 +182,7 @@ export function PersonSheet({ id, meId, onClose, canRename, onRenamed, onRequest
               <div className="ps-skills">
                 {equippedItems(data.player).map((i) => (
                   <span key={i.id} className={`chip gear r-${i.rarity}`}>
-                    <GearIcon slot={i.slot} rarity={i.rarity} size={14} /> {i.name}
+                    <GearIcon slot={i.slot} rarity={i.rarity} name={i.name} size={14} /> {i.name}
                   </span>
                 ))}
               </div>
