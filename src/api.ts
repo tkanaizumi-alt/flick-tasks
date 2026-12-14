@@ -1,4 +1,4 @@
-import type { Activity, AttentionItem, Comment, Flag, Notice, Person, ReactionKind, RequestItem, Status, Task, User } from '../shared/types'
+import type { Activity, AttentionItem, Comment, Flag, Notice, Person, ReactionKind, RequestItem, Review, Status, Task, User } from '../shared/types'
 import type { BattleResult, Enemy, Item, MissionDef, PlayerState, Rarity, Slot, StatKey, Weight } from '../shared/game'
 import type { AchievementDef, AchievementStats } from '../shared/achievements'
 import type { ClientFeature } from '../shared/usage'
@@ -147,6 +147,7 @@ export const api = {
   attention: () => req<{ items: AttentionItem[] }>('/api/attention'),
   notices: (before?: number) => req<{ notices: Notice[]; unread: number; more: boolean }>(`/api/notifications${before ? `?before=${before}` : ''}`),
   readNotices: () => req<{ ok: true }>('/api/notifications/read', { method: 'POST', json: {} }),
+  review: (date: string) => req<Review>(`/api/review?date=${date}`),
   reports: () => req<{ reports: { id: number; from: string; to: string; text: string; createdAt: number }[] }>('/api/reports'),
   history: (from: string, to: string) => req<{ tasks: Task[] }>(`/api/history?from=${from}&to=${to}`),
   report: (from: string, to: string, tag: string | null = null) => req<{ text: string }>('/api/history/report', { method: 'POST', json: { from, to, tag } }),

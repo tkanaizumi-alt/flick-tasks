@@ -23,6 +23,7 @@ export const FEATURES: Record<string, string> = {
   template: 'テンプレート',
   calendar: 'カレンダー表示',
   history: '履歴を見る',
+  review: '今日の振り返り',
   search: '完了タスクの検索',
   report: 'AIで日報',
   // 冒険

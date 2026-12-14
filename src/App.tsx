@@ -8,7 +8,7 @@ import { Background } from './components/Background'
 import { Skeleton } from './components/Skeleton'
 import { exitDir } from './components/TaskCard'
 import { Dock, type Theme, type View } from './components/Dock'
-import { MeToolbar } from './components/StatusTabs'
+import { MeToolbar, ReviewRow } from './components/StatusTabs'
 import { SelectBar } from './components/SelectBar'
 import { CalendarView } from './components/CalendarView'
 import { WhatsNew } from './components/WhatsNew'
@@ -30,6 +30,7 @@ import { useLayouts } from './layout'
 const People = lazy(retryImport(() => import('./views/People').then((m) => ({ default: m.People }))))
 const Adventure = lazy(retryImport(() => import('./views/Adventure').then((m) => ({ default: m.Adventure }))))
 const History = lazy(retryImport(() => import('./components/History').then((m) => ({ default: m.History }))))
+const Review = lazy(retryImport(() => import('./components/Review').then((m) => ({ default: m.Review }))))
 const Help = lazy(retryImport(() => import('./components/Help').then((m) => ({ default: m.Help }))))
 const AdminStats = lazy(retryImport(() => import('./components/AdminStats').then((m) => ({ default: m.AdminStats }))))
 const TemplatesSheet = lazy(retryImport(() => import('./components/Tools').then((m) => ({ default: m.TemplatesSheet }))))
@@ -85,6 +86,7 @@ export function App() {
   const [query, setQuery] = useState<string | null>(null) // null = 検索を閉じている
   const [unread, setUnread] = useState(0)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [reviewOpen, setReviewOpen] = useState(false)
   const [helpOpen, setHelpOpenState] = useState(false)
   const setHelpOpen = useCallback((v: boolean) => {
     setHelpOpenState(v)
@@ -921,8 +923,10 @@ export function App() {
                         setSelected(null)
                       }}
                       onStartSelect={() => setSelected((s) => (s ? null : new Set()))}
+                      onReview={() => setReviewOpen(true)}
                       extra={meToggle}
                     />
+                    {!selected && <ReviewRow onReview={() => setReviewOpen(true)} />}
                     {hint && !selected && !q && visible.length > 1 && (
                       <div className="hint-bar" data-testid="select-hint">
                         <span>💡 カードを長押しすると複数選択して、まとめて完了・削除できます</span>
@@ -1152,6 +1156,19 @@ export function App() {
             </Suspense>
             <Suspense fallback={null}>
               <AnimatePresence>{historyOpen && <History onClose={() => setHistoryOpen(false)} toast={showToast} />}</AnimatePresence>
+              <AnimatePresence>
+                {reviewOpen && (
+                  <Review
+                    onClose={() => setReviewOpen(false)}
+                    onOpenTask={(id) => {
+                      if (!tasks.some((t) => t.id === id)) return false
+                      setOpenId(id)
+                      return true
+                    }}
+                    toast={showToast}
+                  />
+                )}
+              </AnimatePresence>
             </Suspense>
             <Suspense fallback={null}>
               <AnimatePresence>

@@ -21,6 +21,7 @@ const ROUTES: [string, RegExp, string][] = [
   ['POST', /^\/ai\//, 'ai'],
   ['POST', /^\/requests$/, 'request'],
   ['GET', /^\/history$/, 'history'],
+  ['GET', /^\/review$/, 'review'],
   ['GET', /^\/history\/search$/, 'search'],
   ['POST', /^\/history\/report$/, 'report'],
   ['POST', /^\/battle$/, 'battle'],

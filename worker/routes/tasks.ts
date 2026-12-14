@@ -206,6 +206,11 @@ async function updateTask(db: D1Database, user: User, id: string, body: Patch) {
     vals.push(body.status)
     // 完了したらフラグ (確認待ちなど) は外す
     if (body.status === 'done') sets.push('flag = NULL, flag_note = NULL, flag_to = NULL, flag_at = NULL')
+    // 進行中にした時刻 (今日の振り返り用)。右辺の status は書き換える前の値
+    if (body.status === 'doing') {
+      sets.push("doing_at = CASE WHEN status = 'doing' THEN doing_at ELSE ? END")
+      vals.push(Date.now())
+    }
   }
   if (body.priority !== undefined) {
     if (body.priority !== null && body.priority !== 'high' && body.priority !== 'low') return { error: 'invalid priority', code: 400 as const }

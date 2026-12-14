@@ -229,3 +229,35 @@
 /* イラストのスキン */
 .av-skin { overflow: hidden; }
 .av-skin-img { display: block; width: 100%; height: 100%; }
+
+/* ---------- 今日の振り返り ---------- */
+.review { max-height: calc(90dvh / var(--zoom, 1)); }
+.review-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.review-head .sheet-h { margin: 0; }
+.review-days { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.review-days .sort-btn { min-width: 32px; font-size: 16px; }
+.review-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 10px; }
+.review-kind { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border: 0; border-radius: 16px; font: inherit; cursor: pointer; background: rgba(20, 28, 48, 0.05); color: var(--ink-2); transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+.review-kind-label { font-size: 13px; font-weight: 800; }
+.review-kind b { font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.review-kind.on { color: #fff; box-shadow: 0 8px 18px -10px rgba(20, 28, 48, 0.5); }
+.review-kind.k-added.on { background: var(--c-todo); }
+.review-kind.k-progressed.on { background: var(--c-doing); }
+.review-kind.k-done.on { background: var(--c-done); }
+.review-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.review-item { width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.6); font: inherit; font-size: 14px; text-align: left; color: var(--ink); cursor: pointer; }
+.review-item:hover { background: rgba(255, 255, 255, 0.9); }
+.review-item time { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; flex: none; }
+.review-req { color: var(--ink-3); }
+.review-chip { flex: none; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 9px; background: rgba(20, 28, 48, 0.06); color: var(--ink-2); }
+.review-chip.s-doing { background: color-mix(in srgb, var(--c-doing) 18%, transparent); }
+.review-chip.s-done { background: color-mix(in srgb, var(--c-done) 18%, transparent); }
+.review-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
+.tool-btn.review-btn { width: auto; display: inline-flex; align-items: center; padding: 0 12px; gap: 4px; font: inherit; font-size: 13px; font-weight: 800; white-space: nowrap; }
+/* スマホの幅では上の列が狭いので、列の下に小さく出す */
+.review-row { display: none; }
+@media (max-width: 720px) {
+  .tool-btn.review-btn { display: none; }
+  .review-row { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
+  .review-pill { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; font: inherit; font-size: 12.5px; font-weight: 800; color: var(--ink-2); cursor: pointer; }
+}

@@ -98,6 +98,20 @@ await A.call(`/api/recurring/${rec.task.recurring.id}`, 'DELETE')
 await A.call(`/api/tasks/${t1.id}`, 'PATCH', { status: 'done' })
 const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)
 check('履歴', (await A.call(`/api/history?from=${today}&to=${today}`)).tasks?.some((t) => t.id === t1.id))
+// 今日の振り返り: 増えた / 進んだ (進行中にした) / 終わった
+{
+  const [rv1, rv2] = (await A.call('/api/tasks', 'POST', { tasks: [{ title: `${PREFIX} 振り返り1` }, { title: `${PREFIX} 振り返り2` }] })).tasks
+  await A.call(`/api/tasks/${rv1.id}`, 'PATCH', { status: 'doing' })
+  await A.call(`/api/tasks/${rv2.id}`, 'PATCH', { status: 'doing' })
+  await A.call(`/api/tasks/${rv2.id}`, 'PATCH', { status: 'done' })
+  const rv = await A.call(`/api/review?date=${today}`)
+  check('今日の振り返り: 増えたタスク', [rv1.id, rv2.id].every((id) => rv.added?.some((i) => i.id === id)), rv)
+  check('今日の振り返り: 進行中にしたものは「進んだ」に (今日終わったものは出さない)', rv.progressed?.some((i) => i.id === rv1.id) && !rv.progressed.some((i) => i.id === rv2.id), rv.progressed)
+  check('今日の振り返り: 終わったタスク', rv.done?.some((i) => i.id === rv2.id) && rv.done.some((i) => i.id === t1.id), rv.done)
+  check('未来の日の振り返りは断る', (await A.call('/api/review?date=2999-01-01')).status === 400)
+  await A.call(`/api/tasks/${rv2.id}`, 'PATCH', { status: 'todo' })
+  await A.call('/api/tasks/bulk', 'POST', { ids: [rv1.id, rv2.id], delete: true })
+}
 const pl = await A.call('/api/player')
 check('実績の集計', typeof pl.stats?.done === 'number' && Array.isArray(pl.player?.achievements), pl.stats)
 const first = pl.player.achievements.find((a) => a.id === 'first')

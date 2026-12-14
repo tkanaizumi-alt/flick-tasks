@@ -2,7 +2,7 @@
 import { isAllowed } from '../env'
 import { aiReport } from '../ai'
 import { classifyWeights, doneCutoff, countDaily, logActivity, notify } from '../game'
-import { type AttentionItem, type Notice, type RequestItem, type Task, san, tagsOf } from '../../shared/types'
+import { type AttentionItem, type Notice, type RequestItem, type Review, type ReviewItem, type Task, san, tagsOf } from '../../shared/types'
 import { HISTORY_KEEP_DAYS, jstDayStart, jstToday } from '../../shared/game'
 import { router, toTask, nameOf, TASK_SELECT, isDate, cleanTitle, cleanNote, isId, getTask, allowedUser, VISIBLE } from '../lib'
 
@@ -128,6 +128,71 @@ async function history(c: any, from: unknown, to: unknown) {
     .all()
   return results.map(toTask)
 }
+
+const REVIEW_SELECT = `SELECT t.id, t.title, t.status, COALESCE(t.weight_user, t.weight) AS weight, t.created_at, t.doing_at, t.done_at, t.xp_awarded,
+    pt.title AS parent_title, CASE WHEN t.requested_by IS NULL THEN NULL ELSE ${nameOf('ru')} END AS requested_by_name
+  FROM tasks t LEFT JOIN tasks pt ON pt.id = t.parent_id LEFT JOIN users ru ON ru.id = t.requested_by`
+const reviewItem = (r: any, at: number, kids?: number): ReviewItem => ({
+  id: r.id,
+  title: r.title,
+  status: r.status,
+  weight: r.weight ?? null,
+  parentTitle: r.parent_title ?? null,
+  requestedBy: r.requested_by_name ?? null,
+  at,
+  xp: r.xp_awarded ?? 0,
+  ...(kids ? { kids } : {}),
+})
+
+/**
+ * 今日の振り返り: その日 (JST) に 増えた / 進んだ / 終わった 自分のタスク。
+ * 進んだ = その日に進行中にしたもの (その日に終わったものは「終わった」だけに出す) と、その日に子タスクが終わった分解元
+ */
+social.get('/review', async (c) => {
+  const today = jstToday()
+  const date = c.req.query('date') ?? today
+  if (!isDate(date) || date > today) return c.json({ error: 'invalid date' }, 400)
+  const start = Date.parse(`${date}T00:00:00+09:00`)
+  const end = start + 86400000
+  if (start < Date.now() - HISTORY_KEEP_DAYS * 86400000) return c.json({ error: 'invalid date' }, 400)
+  const me = c.get('user').id
+  const db = c.env.DB
+  const doneToday = "t.status = 'done' AND t.done_at >= ?2 AND t.done_at < ?3"
+  const [added, doing, done, kids] = await db.batch([
+    db.prepare(`${REVIEW_SELECT} WHERE t.user_id = ?1 AND t.created_at >= ?2 AND t.created_at < ?3 ORDER BY t.created_at`).bind(me, start, end),
+    db
+      .prepare(`${REVIEW_SELECT} WHERE t.user_id = ?1 AND t.doing_at >= ?2 AND t.doing_at < ?3 AND t.status <> 'todo' AND NOT (${doneToday}) ORDER BY t.doing_at`)
+      .bind(me, start, end),
+    db.prepare(`${REVIEW_SELECT} WHERE t.user_id = ?1 AND ${doneToday} ORDER BY t.done_at`).bind(me, start, end),
+    db
+      .prepare("SELECT parent_id AS id, COUNT(*) AS n, MAX(done_at) AS at FROM tasks WHERE user_id = ? AND parent_id IS NOT NULL AND status = 'done' AND done_at >= ? AND done_at < ? GROUP BY parent_id")
+      .bind(me, start, end),
+  ])
+  const progressed = (doing.results as any[]).map((r) => reviewItem(r, r.doing_at))
+  // 子タスクが終わった分解元 (分解元そのものがその日に終わったものは除く)
+  const doneIds = new Set((done.results as any[]).map((r) => r.id))
+  const kidRows = (kids.results as any[]).filter((k) => !doneIds.has(k.id))
+  if (kidRows.length) {
+    const { results } = await db
+      .prepare(`${REVIEW_SELECT} WHERE t.user_id = ? AND t.id IN (${kidRows.map(() => '?').join(',')})`)
+      .bind(me, ...kidRows.map((k) => k.id))
+      .all<any>()
+    for (const r of results) {
+      const k = kidRows.find((x) => x.id === r.id)!
+      const have = progressed.find((p) => p.id === r.id)
+      if (have) have.kids = k.n
+      else progressed.push(reviewItem(r, k.at, k.n))
+    }
+    progressed.sort((a, b) => a.at - b.at)
+  }
+  const review: Review = {
+    date,
+    added: (added.results as any[]).map((r) => reviewItem(r, r.created_at)),
+    progressed,
+    done: (done.results as any[]).map((r) => reviewItem(r, r.done_at)),
+  }
+  return c.json(review)
+})
 
 /** 週のふりかえり (新しい順に最大 12 週) */
 social.get('/reports', async (c) => {

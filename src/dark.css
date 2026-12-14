@@ -63,6 +63,8 @@
 :root[data-theme='dark'] .range-row input[type='date'] { background: hsla(0, 0%, 12%, 1); }
 :root[data-theme='dark'] .report textarea { background: hsla(0, 0%, 12%, 1) !important; }
 :root[data-theme='dark'] .history-day li { background: hsla(0, 0%, 12%, 0.72); }
+:root[data-theme='dark'] .review-item { background: hsla(0, 0%, 12%, 0.72); color: var(--ink); }
+:root[data-theme='dark'] .review-kind:not(.on) { background: hsla(0, 0%, 100%, 0.06); }
 :root[data-theme='dark'] .att-item, :root[data-theme='dark'] .req-item { background: hsla(0, 0%, 12%, 0.72); }
 :root[data-theme='dark'] .skin { background: hsla(0, 0%, 12%, 0.72); }
 :root[data-theme='dark'] .skin.on { background: hsla(0, 0%, 12%, 1); }

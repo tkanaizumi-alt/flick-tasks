@@ -190,3 +190,27 @@ export const isStale = (t: Pick<Task, 'status' | 'updatedAt' | 'due' | 'recurrin
   t.status !== 'done' && !t.due && !t.recurring && now - t.updatedAt >= STALE_DAYS * 86400000
 /** 何日動いていないか */
 export const idleDays = (t: Pick<Task, 'updatedAt'>, now = Date.now()) => Math.floor((now - t.updatedAt) / 86400000)
+
+/** 今日の振り返りの 1 件 */
+export interface ReviewItem {
+  id: string
+  title: string
+  status: Status
+  weight: 'S' | 'M' | 'L' | 'XL' | null
+  /** 分解元のタスクの件名 */
+  parentTitle: string | null
+  /** 依頼した人 */
+  requestedBy: string | null
+  /** その日の出来事の時刻 (増えた: 追加 / 進んだ: 進行中にした・子タスクが終わった / 終わった: 完了) */
+  at: number
+  xp: number
+  /** 進んだ: その日に終わった子タスクの数 */
+  kids?: number
+}
+/** 今日の振り返り: その日に 増えた / 進んだ / 終わった タスク */
+export interface Review {
+  date: string
+  added: ReviewItem[]
+  progressed: ReviewItem[]
+  done: ReviewItem[]
+}

@@ -170,6 +170,22 @@ async function run(label, viewport) {
     return saved?.due === day ? true : { day, due: saved?.due }
   })
 
+  await step('今日の振り返りをボタンで開いて、増えた・進んだ・終わったを切り替える', async () => {
+    await dismiss()
+    await page.getByTestId('nav-me').click()
+    // 幅が狭いと上の列の下に出る
+    await page.locator('[data-testid="review-open"]:visible, [data-testid="review-open-sm"]:visible').first().click()
+    await page.getByTestId('review').waitFor()
+    for (const k of ['done', 'progressed', 'added']) {
+      await page.getByTestId(`review-${k}`).click()
+      if ((await page.getByTestId(`review-${k}`).getAttribute('aria-selected')) !== 'true') return k
+    }
+    const n = await page.getByTestId('review-count-added').textContent()
+    await page.keyboard.press('Escape')
+    await page.getByTestId('review').waitFor({ state: 'detached' })
+    return /^\d+$/.test(n ?? '') ? true : n
+  })
+
   await step('ダークモードに切り替える', async () => {
     for (let i = 0; i < 3; i++) {
       if ((await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark') break

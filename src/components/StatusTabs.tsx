@@ -12,12 +12,14 @@ interface Props {
   query: string | null
   onQuery: (q: string | null) => void
   onStartSelect: () => void
+  /** 今日の振り返りを開く */
+  onReview?: () => void
   /** 右端に足すもの (見え方の切り替えなど) */
   extra?: ReactNode
 }
 
 /** 自分の画面上部: ステータス切り替え / 検索 / 選択 */
-export function MeToolbar({ tab, counts, onChange, query, onQuery, onStartSelect, extra }: Props) {
+export function MeToolbar({ tab, counts, onChange, query, onQuery, onStartSelect, onReview, extra }: Props) {
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (query !== null) input.current?.focus()
@@ -67,7 +69,23 @@ export function MeToolbar({ tab, counts, onChange, query, onQuery, onStartSelect
       <button className="tool-btn glass" aria-label="選択" data-testid="select-start" onClick={onStartSelect}>
         <CheckIcon />
       </button>
+      {onReview && (
+        <button className="tool-btn glass review-btn" aria-label="今日の振り返り" title="今日 増えた・進んだ・終わったタスク" data-testid="review-open" onClick={onReview}>
+          📝<span>振り返り</span>
+        </button>
+      )}
       {extra}
+    </div>
+  )
+}
+
+/** スマホの幅のときだけ、上の列の下に出す「今日の振り返り」 */
+export function ReviewRow({ onReview }: { onReview: () => void }) {
+  return (
+    <div className="review-row">
+      <button className="review-pill glass" onClick={onReview} data-testid="review-open-sm">
+        📝 今日の振り返り
+      </button>
     </div>
   )
 }
