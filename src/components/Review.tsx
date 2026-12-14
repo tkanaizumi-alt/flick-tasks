@@ -100,6 +100,41 @@ export function Review({ onClose, onOpenTask, toast }: { onClose: () => void; on
             </button>
           </div>
         </div>
+        {/* 一覧は真ん中でスクロールし、3つのボタンは下に固定 (切り替えても位置が動かない) */}
+        <div className="review-body">
+          {!list ? (
+            <div className="skel-list">
+              <div className="skel skel-card" />
+            </div>
+          ) : list.length === 0 ? (
+            <p className="muted feed-empty">{KINDS.find((k) => k.key === kind)!.empty}</p>
+          ) : (
+            <ul className="review-list" data-testid="review-list">
+              {list.map((i) => (
+                <li key={i.id}>
+                  <button
+                    className="review-item"
+                    onClick={() => {
+                      if (onOpenTask(i.id)) onClose()
+                      else toast('このタスクはボードにありません（7日より前の完了は「履歴」へ）')
+                    }}
+                    data-testid="review-item"
+                  >
+                    <time>{jstTime(i.at)}</time>
+                    <span className="history-title">
+                      {i.parentTitle && <small>{i.parentTitle} › </small>}
+                      {i.title}
+                      {i.requestedBy && <small className="review-req"> ・ {i.requestedBy}さんから</small>}
+                    </span>
+                    {i.kids ? <span className="review-chip">子タスク{i.kids}件完了</span> : kind === 'added' && <span className={`review-chip s-${i.status}`}>{STATUS_JA[i.status]}</span>}
+                    {i.weight && <span className="review-chip">{WEIGHT_LABEL[i.weight]}</span>}
+                    {kind === 'done' && !!i.xp && <span className="xp-chip done">+{i.xp}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <div className="review-kinds" role="tablist">
           {KINDS.map((k) => (
             <button
@@ -117,38 +152,6 @@ export function Review({ onClose, onOpenTask, toast }: { onClose: () => void; on
             </button>
           ))}
         </div>
-        {!list ? (
-          <div className="skel-list">
-            <div className="skel skel-card" />
-          </div>
-        ) : list.length === 0 ? (
-          <p className="muted feed-empty">{KINDS.find((k) => k.key === kind)!.empty}</p>
-        ) : (
-          <ul className="review-list" data-testid="review-list">
-            {list.map((i) => (
-              <li key={i.id}>
-                <button
-                  className="review-item"
-                  onClick={() => {
-                    if (onOpenTask(i.id)) onClose()
-                    else toast('このタスクはボードにありません（7日より前の完了は「履歴」へ）')
-                  }}
-                  data-testid="review-item"
-                >
-                  <time>{jstTime(i.at)}</time>
-                  <span className="history-title">
-                    {i.parentTitle && <small>{i.parentTitle} › </small>}
-                    {i.title}
-                    {i.requestedBy && <small className="review-req"> ・ {i.requestedBy}さんから</small>}
-                  </span>
-                  {i.kids ? <span className="review-chip">子タスク{i.kids}件完了</span> : kind === 'added' && <span className={`review-chip s-${i.status}`}>{STATUS_JA[i.status]}</span>}
-                  {i.weight && <span className="review-chip">{WEIGHT_LABEL[i.weight]}</span>}
-                  {kind === 'done' && !!i.xp && <span className="xp-chip done">+{i.xp}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
         <div className="review-foot">
           <button className="pill-btn ghost small" disabled={!data} onClick={copy} data-testid="review-copy">
             テキストでコピー
