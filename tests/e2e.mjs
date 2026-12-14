@@ -50,6 +50,13 @@ check('ログイン (2 人)', meA?.id && meB?.id && meA.id !== meB.id, { meA, me
 
 // タスクの追加・重要度・並べ替え
 const [t1, t2, t3] = (await A.call('/api/tasks', 'POST', { tasks: [1, 2, 3].map((i) => ({ title: `${PREFIX} ${i} #e2e` })) })).tasks
+// 入力欄で期日も一緒に入れて追加
+{
+  const [d1, d2] = (await A.call('/api/tasks', 'POST', { tasks: [{ title: `${PREFIX} 期日つき`, due: '2030-01-15' }, { title: `${PREFIX} 期日おかしい`, due: '2030-13-99' }] })).tasks
+  check('追加と同時に期日を入れる', d1?.due === '2030-01-15', d1)
+  check('おかしな期日は入れない', !d2?.due, d2)
+  await A.call('/api/tasks/bulk', 'POST', { ids: [d1.id, d2.id], delete: true })
+}
 check('タスクの追加', !!t3, t3)
 check('重要度', (await A.call(`/api/tasks/${t1.id}`, 'PATCH', { priority: 'high' })).task?.priority === 'high')
 check('ありえない重要度は断る', (await A.call(`/api/tasks/${t1.id}`, 'PATCH', { priority: 'urgent' })).status === 400)

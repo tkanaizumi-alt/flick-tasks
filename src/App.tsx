@@ -30,6 +30,7 @@ import { useLayouts } from './layout'
 const People = lazy(retryImport(() => import('./views/People').then((m) => ({ default: m.People }))))
 const Adventure = lazy(retryImport(() => import('./views/Adventure').then((m) => ({ default: m.Adventure }))))
 const History = lazy(retryImport(() => import('./components/History').then((m) => ({ default: m.History }))))
+const ComposerDue = lazy(retryImport(() => import('./components/ComposerDue').then((m) => ({ default: m.ComposerDue }))))
 const Review = lazy(retryImport(() => import('./components/Review').then((m) => ({ default: m.Review }))))
 const Help = lazy(retryImport(() => import('./components/Help').then((m) => ({ default: m.Help }))))
 const AdminStats = lazy(retryImport(() => import('./components/AdminStats').then((m) => ({ default: m.AdminStats }))))
@@ -54,7 +55,6 @@ const THEME_KEY = 'flick.theme'
 const ORDER: Status[] = ['todo', 'doing', 'done']
 
 const inflight = new Set<string>()
-const composer = () => document.getElementById('composer')
 
 const newTask = (p: Partial<UITask> & { id: string; title: string }): UITask => ({
   note: '',
@@ -79,7 +79,8 @@ export function App() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [toast, setToastState] = useState<ToastData | null>(null)
   const [guestMemos, setGuestMemos] = useState<PendingMemo[]>([])
-  const [aiBusy, setAiBusy] = useState(0)
+  // ✨ で追加したタスク: 開いたらすぐ AI の分解案を出す
+  const [autoBreak, setAutoBreak] = useState<string | null>(null)
   const [pops, setPops] = useState<XpPopData[]>([])
   const [levelUp, setLevelUp] = useState<Celebration | null>(null)
   const [selected, setSelected] = useState<Set<string> | null>(null) // null = 選択モードでない
@@ -368,46 +369,24 @@ export function App() {
       inflight.add(p.id)
       if (viewRef.current !== 'me') setView('me')
       if (tabRef.current !== 'todo') setTab('todo')
-      if (p.ai) {
-        upsert([newTask({ id: p.id, title: p.title, position: p.at, ai: true, syncing: true })])
-        setAiBusy((n) => n + 1)
-        try {
-          const { tasks: titles } = await api.ai('split', p.title)
-          const base = Date.now()
-          const items = titles.map((title, i) => ({ id: `${p.id}-${i}`, title, status: 'todo' as Status, position: base - i }))
-          const { tasks: created } = await api.create(items, 'ai')
-          removeLocal([p.id])
-          // 少しずつ時間差で追加
-          created.forEach((t, i) => setTimeout(() => upsert([t]), i * 70))
-          pending.remove(p.id)
-          if (created.length > 1) showToast(`${created.length}件に整理`)
-        } catch (e) {
-          try {
-            const { tasks: created } = await api.create([{ id: p.id, title: p.title, status: 'todo', position: p.at }])
-            upsert(created.map((t) => ({ ...t, ai: false, syncing: false })))
-            pending.remove(p.id)
-            showToast('AIを利用できませんでした')
-          } catch {
-            upsert([newTask({ id: p.id, title: p.title, position: p.at, ai: false, syncing: true })])
-          }
-        } finally {
-          setAiBusy((n) => n - 1)
-          inflight.delete(p.id)
+      const due = p.due ?? null
+      upsert([newTask({ id: p.id, title: p.title, position: p.at, due, syncing: true })])
+      try {
+        const { tasks: created } = await api.create([{ id: p.id, title: p.title, status: 'todo', position: p.at, due }])
+        upsert(created.map((t) => ({ ...t, syncing: false })))
+        pending.remove(p.id)
+        // ✨ で追加したら、そのまま分解案を出す (オフラインで後から送れたときは開かない)
+        if (p.ai && Date.now() - p.at < 60000) {
+          setAutoBreak(p.id)
+          setOpenId(p.id)
         }
-      } else {
-        upsert([newTask({ id: p.id, title: p.title, position: p.at, syncing: true })])
-        try {
-          const { tasks: created } = await api.create([{ id: p.id, title: p.title, status: 'todo', position: p.at }])
-          upsert(created.map((t) => ({ ...t, syncing: false })))
-          pending.remove(p.id)
-        } catch (e) {
-          if (e instanceof HttpError && e.status === 401) setPhase('guest')
-        } finally {
-          inflight.delete(p.id)
-        }
+      } catch (e) {
+        if (e instanceof HttpError && e.status === 401) setPhase('guest')
+      } finally {
+        inflight.delete(p.id)
       }
     }
-  }, [removeLocal, setTab, setView, showToast, upsert])
+  }, [setTab, setView, upsert])
 
   useEffect(() => {
     const open = () => phaseRef.current === 'ready' && setTemplates([])
@@ -426,9 +405,6 @@ export function App() {
     }
   }, [drain, phase])
 
-  useEffect(() => {
-    composer()?.classList.toggle('ai-busy', aiBusy > 0)
-  }, [aiBusy])
 
   // --- 操作 ---
   const patchTask = useCallback(
@@ -1091,8 +1067,10 @@ export function App() {
                 <Sheet
                   key={openTask.id}
                   task={openTask}
+                  autoBreakdown={autoBreak === openTask.id}
                   onClose={(patch) => {
                     setOpenId(null)
+                    setAutoBreak(null)
                     if (Object.keys(patch).length) patchTask(openTask, patch)
                   }}
                   onStatus={(status) => {
@@ -1155,6 +1133,7 @@ export function App() {
               <AnimatePresence>{statsOpen && <AdminStats onClose={() => setStatsOpen(false)} />}</AnimatePresence>
             </Suspense>
             <Suspense fallback={null}>
+              <ComposerDue />
               <AnimatePresence>{historyOpen && <History onClose={() => setHistoryOpen(false)} toast={showToast} />}</AnimatePresence>
               <AnimatePresence>
                 {reviewOpen && (

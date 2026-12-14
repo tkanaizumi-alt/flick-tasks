@@ -26,9 +26,11 @@ interface Props {
   onPriority: (p: Priority | null) => void
   onRecurring: (rule: string | null) => void
   toast: (text: string) => void
+  /** 入力欄の ✨ から開いたとき: すぐ分解案を出す */
+  autoBreakdown?: boolean
 }
 
-export function Sheet({ task, onClose, onStatus, onDelete, onAddChildren, onDue, onFlag, onWeight, onPriority, onRecurring, toast }: Props) {
+export function Sheet({ autoBreakdown, task, onClose, onStatus, onDelete, onAddChildren, onDue, onFlag, onWeight, onPriority, onRecurring, toast }: Props) {
   const [title, setTitle] = useState(task.title)
   // 開いたときの新着コメントの数 (開くとすぐ既読になるので、最初の値を覚えておく)
   const [freshAtOpen] = useState(task.unreadComments ?? 0)
@@ -74,6 +76,19 @@ export function Sheet({ task, onClose, onStatus, onDelete, onAddChildren, onDue,
       setBusy(false)
     }
   }
+
+  // 入力欄の ✨ から: 開いたらすぐ分解案を出して、見える位置までスクロール
+  const actionsRef = useRef<HTMLDivElement>(null)
+  const autoRan = useRef(false)
+  useEffect(() => {
+    if (!autoBreakdown || autoRan.current || task.parent || remaining <= 0) return
+    autoRan.current = true
+    suggest()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoBreakdown])
+  useEffect(() => {
+    if (autoBreakdown) setTimeout(() => actionsRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), 350)
+  }, [autoBreakdown, draft])
 
   const addDraft = async () => {
     const titles = (draft ?? []).map((t) => t.trim()).filter(Boolean)
@@ -185,7 +200,7 @@ export function Sheet({ task, onClose, onStatus, onDelete, onAddChildren, onDue,
         </div>
 
         {draft ? (
-          <section className="draft" data-testid="breakdown-draft">
+          <section className="draft" data-testid="breakdown-draft" ref={actionsRef}>
             <div className="draft-head">
               <b>分解案</b>
               <span className="muted">名前を直したり、いらないものを外せます</span>
@@ -217,7 +232,7 @@ export function Sheet({ task, onClose, onStatus, onDelete, onAddChildren, onDue,
             </div>
           </section>
         ) : (
-          <div className="sheet-actions">
+          <div className="sheet-actions" ref={actionsRef}>
             {task.parent ? (
               <span className="muted grow">分解したタスクはさらに分解できません</span>
             ) : remaining <= 0 ? (

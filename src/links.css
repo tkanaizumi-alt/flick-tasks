@@ -262,3 +262,27 @@
   .review-row { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
   .review-pill { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; font: inherit; font-size: 12.5px; font-weight: 800; color: var(--ink-2); cursor: pointer; }
 }
+
+/* 入力欄の 📅 から開く期日の選択 */
+.due-pop-scrim { position: fixed; inset: 0; z-index: 44; }
+.due-pop {
+  position: fixed;
+  z-index: 46;
+  top: calc(var(--safe-t) + var(--composer-h) + 18px);
+  right: max(12px, calc((100vw - 640px) / 2));
+  width: min(320px, calc(100vw - 24px));
+  padding: 14px;
+  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transform-origin: top right;
+}
+.due-pop-head { font-size: 13px; font-weight: 800; color: var(--ink-2); }
+.due-pop-head span { font-weight: 700; color: var(--ink-3); }
+.due-pop-chips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.due-pop-chips .due-chip { height: 36px; font-size: 13px; }
+.due-pop-chips .due-chip.on { background: var(--c-todo); color: #fff; }
+.due-pop-date { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.due-pop-date input { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(20, 28, 48, 0.12); background: rgba(255, 255, 255, 0.7); color: var(--ink); }
+.due-pop .link-btn { align-self: flex-start; }

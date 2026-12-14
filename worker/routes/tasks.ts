@@ -124,6 +124,8 @@ tasks.post('/tasks', async (c) => {
       parentId: parents.has(pid) ? pid : null,
       // 取り消しで戻すときに重要度も戻す
       priority: it.priority === 'high' || it.priority === 'low' ? it.priority : null,
+      // 入力欄で選んだ期日
+      due: isDate(it.due) ? it.due : null,
     })
   }
   // 同じ ID の再送 (オフライン復帰・取り消し) は二重に記録しない
@@ -144,10 +146,10 @@ tasks.post('/tasks', async (c) => {
     ...tasks.map((t) =>
       db
         .prepare(
-          `INSERT INTO tasks (id, user_id, title, note, status, position, created_at, updated_at, source, parent_id, priority)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+          `INSERT INTO tasks (id, user_id, title, note, status, position, created_at, updated_at, source, parent_id, priority, due_date, due_by, due_set_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
         )
-        .bind(t.id, userId, t.title, t.note, t.status, t.position, t.createdAt, t.updatedAt, t.source, t.parentId, t.priority ?? null),
+        .bind(t.id, userId, t.title, t.note, t.status, t.position, t.createdAt, t.updatedAt, t.source, t.parentId, t.priority ?? null, t.due ?? null, t.due ? userId : null, t.due ? now : null),
     ),
     ...added.map((t) => logActivity(db, userId, 'todo', t.title)),
   ])

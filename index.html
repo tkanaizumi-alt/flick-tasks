@@ -103,6 +103,13 @@
       .composer #tpl-btn { opacity: 0.55; transition: transform 0.2s ease, opacity 0.2s ease, width 0.2s ease, margin 0.2s ease; }
       .composer.has-text #tpl-btn { transform: scale(0.4); opacity: 0; pointer-events: none; width: 0; margin-left: -6px; }
       .composer.ai-busy #ai-btn svg { animation: spin 1.1s linear infinite; }
+      /* 期日: 選ぶと日付が出る */
+      .composer #due-btn { opacity: 0.55; font: inherit; font-size: 12px; font-weight: 800; }
+      .composer.has-text #due-btn { opacity: 0.8; }
+      .composer.has-due #due-btn { opacity: 1; width: auto; padding: 0 10px; border-radius: 20px; color: #4f5bff; background: rgba(111, 125, 255, 0.14); }
+      .composer #due-btn .due-txt { display: none; white-space: nowrap; }
+      .composer.has-due #due-btn .due-txt { display: inline; }
+      .composer.has-due #due-btn svg { display: none; }
       @keyframes spin { to { transform: rotate(360deg); } }
 
       .boot-skel { position: fixed; inset: 0; padding: calc(var(--safe-t) + var(--composer-h) + 28px) 12px 0; }
@@ -137,10 +144,14 @@
 
     <div id="composer" class="composer">
       <textarea id="memo" rows="1" placeholder="タスクを記入" autofocus enterkeyhint="send" aria-label="タスクを記入" autocomplete="off"></textarea>
+      <button id="due-btn" class="cbtn" type="button" aria-label="期日" title="期日">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+        <span class="due-txt" id="due-txt"></span>
+      </button>
       <button id="tpl-btn" class="cbtn" type="button" aria-label="テンプレートから追加" title="テンプレートから追加">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg>
       </button>
-      <button id="ai-btn" class="cbtn" type="button" aria-label="AIで整理">
+      <button id="ai-btn" class="cbtn" type="button" aria-label="追加してAIで分解" title="追加してAIで分解">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
       </button>
       <button id="send-btn" class="cbtn" type="button" aria-label="追加">
@@ -180,29 +191,42 @@
           var v = ta.value.trim()
           if (!v) return
           var q = read()
-          q.push({ id: uid(), title: v, ai: !!ai, at: Date.now() })
+          var item = { id: uid(), title: v, ai: !!ai, at: Date.now() }
+          if (comp.dataset.due) item.due = comp.dataset.due
+          q.push(item)
           write(q)
           ta.value = ''
+          setDue(null)
           grow()
           comp.classList.remove('pop'); void comp.offsetWidth; comp.classList.add('pop')
           window.dispatchEvent(new Event('flick:pending'))
         }
+        // 期日 (選ぶ画面は React 側。読み込み前は何もしない)
+        function setDue(d) {
+          if (d) comp.dataset.due = d
+          else delete comp.dataset.due
+          comp.classList.toggle('has-due', !!d)
+          var p = d ? d.split('-') : null
+          document.getElementById('due-txt').textContent = p ? +p[1] + '/' + +p[2] : ''
+          document.getElementById('due-btn').setAttribute('aria-label', p ? '期日 ' + +p[1] + '月' + +p[2] + '日' : '期日')
+        }
+        document.getElementById('due-btn').addEventListener('click', function () { window.dispatchEvent(new Event('flick:due')) })
         ta.addEventListener('input', grow)
         ta.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(false) }
         })
         document.getElementById('tpl-btn').addEventListener('click', function () { window.dispatchEvent(new Event('flick:templates')) })
-        ;['send-btn', 'ai-btn', 'tpl-btn'].forEach(function (id) {
+        ;['send-btn', 'ai-btn', 'tpl-btn', 'due-btn'].forEach(function (id) {
           var b = document.getElementById(id)
           // ボタン押下でテキストエリアのフォーカス (モバイルのキーボード) を失わない
           b.addEventListener('pointerdown', function (e) { e.preventDefault() })
-          if (id !== 'tpl-btn') b.addEventListener('click', function () { submit(id === 'ai-btn') })
+          if (id === 'send-btn' || id === 'ai-btn') b.addEventListener('click', function () { submit(id === 'ai-btn') })
         })
         if (window.ResizeObserver) new ResizeObserver(function () {
           document.documentElement.style.setProperty('--composer-h', comp.offsetHeight + 'px')
         }).observe(comp)
         ta.focus()
-        window.__flick = { key: KEY, read: read, write: write }
+        window.__flick = { key: KEY, read: read, write: write, setDue: setDue, getDue: function () { return comp.dataset.due || null } }
       })()
     </script>
     <script type="module" src="/src/main.tsx"></script>

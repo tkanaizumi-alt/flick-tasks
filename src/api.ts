@@ -299,11 +299,13 @@ export interface PendingMemo {
   title: string
   ai: boolean
   at: number
+  /** 入力欄で選んだ期日 (YYYY-MM-DD) */
+  due?: string
 }
 
 declare global {
   interface Window {
-    __flick?: { key: string; read: () => PendingMemo[]; write: (q: PendingMemo[]) => void }
+    __flick?: { key: string; read: () => PendingMemo[]; write: (q: PendingMemo[]) => void; setDue?: (d: string | null) => void; getDue?: () => string | null }
   }
 }
 

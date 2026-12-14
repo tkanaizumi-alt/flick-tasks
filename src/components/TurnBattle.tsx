@@ -103,20 +103,22 @@ export function TurnBattleView({
   later?: () => void
 }) {
   const [busy, setBusy] = useState(false)
-  // 演出を再生している間はボタンを押せない (結果は先に届いているが、見せ終わるまで待つ)
-  const [playing, setPlaying] = useState(false)
   // 開き直したときは、前のターンの演出を出さない
   const [shown] = useState(s.turns.length)
   const step = s.turns.length
   const turn = step > shown ? s.turns[step - 1] : null
   const beat = turn ? beatOf(turn) : null
   const t = timeline(beat)
+  // 演出を見せ終わったターン。結果が届いたその瞬間から「再生中」にする
+  // (あとから再生中にすると、最後のターンで一瞬「終わった」扱いになり、必殺技の長い演出の途中で次の場面へ進んでしまう)
+  const [playedStep, setPlayedStep] = useState(s.turns.length)
+  // 演出を再生している間はボタンを押せない (結果は先に届いているが、見せ終わるまで待つ)
+  const playing = step > playedStep
   const finished = s.done && !playing
 
   useEffect(() => {
     if (!turn) return
-    setPlaying(true)
-    const id = setTimeout(() => setPlaying(false), t.end + 120)
+    const id = setTimeout(() => setPlayedStep(step), t.end + 120)
     return () => clearTimeout(id)
   }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

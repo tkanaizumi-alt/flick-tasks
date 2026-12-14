@@ -82,6 +82,25 @@ async function run(label, viewport) {
     await page.waitForTimeout(300)
   })
 
+  await step('入力欄で期日を選び、✨ で追加するとそのまま分解案が出る', async () => {
+    await dismiss()
+    const t = `${PREFIX} 分解 ${Date.now().toString(36)}`
+    await page.locator('#due-btn').click()
+    await page.getByTestId('composer-due').waitFor()
+    await page.getByTestId('composer-due-opt').nth(1).click() // 明日
+    await page.fill('#memo', t)
+    await page.locator('#ai-btn').click()
+    await page.getByTestId('sheet').waitFor({ timeout: 15000 })
+    await page.getByTestId('breakdown-draft').waitFor({ timeout: 40000 })
+    const n = await page.getByTestId('draft-input').count()
+    const saved = (await (await page.request.get(`${base}/api/tasks`)).json()).tasks.find((x) => x.title === t)
+    const tomorrow = new Date(Date.now() + 9 * 3600e3 + 86400e3).toISOString().slice(0, 10)
+    await page.keyboard.press('Escape')
+    await page.getByTestId('sheet').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {})
+    if (saved) await page.request.delete(`${base}/api/tasks/${saved.id}`)
+    return n > 0 && saved?.due === tomorrow ? true : { n, due: saved?.due, tomorrow }
+  })
+
   await step('タスクを開いて完了にする', async () => {
     await page.getByTestId('task').filter({ hasText: title }).first().click()
     await page.getByTestId('sheet').waitFor()
