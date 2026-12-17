@@ -4,6 +4,7 @@ import { san, type Task } from '../../shared/types'
 import { HELP_DOING_XP, SKILL_MAP, STATS, effectiveStats, equippedItems, type PlayerState } from '../../shared/game'
 import { api, HttpError, STATUS_LABEL, type XpChange } from '../api'
 import { CharacterHeader } from './CharacterHeader'
+import { Avatar } from './Dock'
 import { GearIcon } from './GearIcon'
 import { DueBadge } from './DueBadge'
 import { DueField } from './DueField'
@@ -20,6 +21,8 @@ interface Data {
 
 interface Props {
   id: string
+  /** そのタスクだけを見せる (要対応・最近の動きなどから開いたとき)。「すべてのタスクを見る」で全部に切り替え */
+  taskId?: string | null
   onClose: () => void
   /** 管理者だけ名前を変更できる (自分も含む) */
   /** 自分の ID (リアクションの「自分が付けたか」の判定用) */
@@ -34,11 +37,12 @@ interface Props {
 }
 
 /** 他の人のタスクとキャラクター。タスクは期限の設定と 進行中 / 完了 への移動ができる (管理者は名前の変更も可) */
-export function PersonSheet({ id, meId, onClose, canRename, onRenamed, onRequest, onXp, toast }: Props) {
+export function PersonSheet({ id, taskId, meId, onClose, canRename, onRenamed, onRequest, onXp, toast }: Props) {
   const [data, setData] = useState<Data | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [dueOpen, setDueOpen] = useState<string | null>(null)
+  const [focus, setFocus] = useState<string | null>(taskId ?? null)
   const [savingDue, setSavingDue] = useState(false)
   // 他の人のタスクを動かす前の確認 (null = 閉じている)
   const [confirm, setConfirm] = useState<{ task: Task; to: 'doing' | 'done' } | null>(null)
@@ -104,6 +108,55 @@ export function PersonSheet({ id, meId, onClose, canRename, onRenamed, onRequest
 
   const eff = data ? effectiveStats(data.player) : null
 
+  /** タスク 1 件 (タップで期限・リアクション・コメント・移動。そのタスクだけを見ているときは開いたまま) */
+  const row = (t: Task) => {
+    if (!data) return null
+    const opened = dueOpen === t.id || focus === t.id
+    return (
+    <li key={t.id} className={`ps-task-wrap ${opened ? 'open' : ''}`}>
+      {/* タップで期限の設定と、進行中 / 完了 への移動 */}
+      <button className={`ps-task s-${t.status}`} onClick={() => !focus && setDueOpen(dueOpen === t.id ? null : t.id)} data-testid="person-task">
+        <span className="status-dot" />
+        <span className="ps-task-body">
+          {t.parent?.title && <span className="ps-parent">↳ {t.parent.title}</span>}
+          <span className="ps-task-title">{t.title}</span>
+          {t.status === 'done' && <span className="done-at">✓ {doneLabel(t.doneAt ?? t.updatedAt)} 完了</span>}
+          <TaskLinks task={t} showFlagNote />
+          <DueBadge task={t} />
+        </span>
+        {!focus && <span className="ps-due-hint" aria-hidden="true">⋯</span>}
+      </button>
+      {opened && (
+        <>
+          <p className="ps-created" data-testid="ps-created">
+            📝 登録 {createdLabel(t.createdAt)}
+          </p>
+          <DueField due={t.due ?? null} dueBy={t.dueBy?.name} onChange={(due) => saveDue(t, due)} disabled={savingDue} compact />
+          {!data.person.isMe && meId && (
+            <ReactionBar task={t} meId={meId} toast={toast} onChange={(x) => setData((d) => (d ? { ...d, tasks: d.tasks.map((y) => (y.id === x.id ? x : y)) } : d))} />
+          )}
+          <div className="ps-comments">
+            <Comments taskId={t.id} toast={toast} onXp={onXp} />
+          </div>
+          {!data.person.isMe && t.status !== 'done' && (
+            <div className="move-row">
+              {t.status === 'todo' && (
+                <button className="move-btn doing" onClick={() => setConfirm({ task: t, to: 'doing' })} data-testid="move-doing">
+                  ▶ 進行中にする
+                </button>
+              )}
+              <button className="move-btn done" onClick={() => setConfirm({ task: t, to: 'done' })} data-testid="move-done">
+                ✓ 完了にする
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </li>
+    )
+  }
+  const focused = focus && data ? data.tasks.find((t) => t.id === focus) : undefined
+
   return (
     <>
       <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
@@ -132,6 +185,26 @@ export function PersonSheet({ id, meId, onClose, canRename, onRenamed, onRequest
           <div className="skel-list">
             <div className="skel skel-card" />
             <div className="skel skel-card" />
+          </div>
+        ) : focus ? (
+          <div className="ps-focus" data-testid="ps-focus">
+            <div className="ps-focus-head">
+              <Avatar name={data.person.name} picture={data.person.picture} size={30} />
+              <b>{san(data.person.name)}のタスク</b>
+              <button className="link-btn" onClick={() => setFocus(null)} data-testid="ps-show-all">
+                すべてのタスクを見る ›
+              </button>
+            </div>
+            {focused ? (
+              <section className="ps-group">
+                <h3 className={`t-${focused.status}`}>{STATUS_LABEL[focused.status]}</h3>
+                <ul>{row(focused)}</ul>
+              </section>
+            ) : (
+              <p className="ps-empty" data-testid="ps-focus-gone">
+                このタスクは表示できません（削除されたか、7日より前に完了したタスクです）
+              </p>
+            )}
           </div>
         ) : (
           <>
@@ -218,48 +291,7 @@ export function PersonSheet({ id, meId, onClose, canRename, onRenamed, onRequest
                     <p className="ps-empty">—</p>
                   ) : (
                     <ul>
-                      {shown.map((t) => (
-                        <li key={t.id} className={`ps-task-wrap ${dueOpen === t.id ? 'open' : ''}`}>
-                          {/* タップで期限の設定と、進行中 / 完了 への移動 */}
-                          <button className={`ps-task s-${t.status}`} onClick={() => setDueOpen(dueOpen === t.id ? null : t.id)} data-testid="person-task">
-                            <span className="status-dot" />
-                            <span className="ps-task-body">
-                              {t.parent?.title && <span className="ps-parent">↳ {t.parent.title}</span>}
-                              <span className="ps-task-title">{t.title}</span>
-                              {t.status === 'done' && <span className="done-at">✓ {doneLabel(t.doneAt ?? t.updatedAt)} 完了</span>}
-                              <TaskLinks task={t} showFlagNote />
-                              <DueBadge task={t} />
-                            </span>
-                            <span className="ps-due-hint" aria-hidden="true">⋯</span>
-                          </button>
-                          {dueOpen === t.id && (
-                            <>
-                              <p className="ps-created" data-testid="ps-created">
-                                📝 登録 {createdLabel(t.createdAt)}
-                              </p>
-                              <DueField due={t.due ?? null} dueBy={t.dueBy?.name} onChange={(due) => saveDue(t, due)} disabled={savingDue} compact />
-                              {!data.person.isMe && meId && (
-                                <ReactionBar task={t} meId={meId} toast={toast} onChange={(x) => setData((d) => (d ? { ...d, tasks: d.tasks.map((y) => (y.id === x.id ? x : y)) } : d))} />
-                              )}
-                              <div className="ps-comments">
-                                <Comments taskId={t.id} toast={toast} onXp={onXp} />
-                              </div>
-                              {!data.person.isMe && t.status !== 'done' && (
-                                <div className="move-row">
-                                  {t.status === 'todo' && (
-                                    <button className="move-btn doing" onClick={() => setConfirm({ task: t, to: 'doing' })} data-testid="move-doing">
-                                      ▶ 進行中にする
-                                    </button>
-                                  )}
-                                  <button className="move-btn done" onClick={() => setConfirm({ task: t, to: 'done' })} data-testid="move-done">
-                                    ✓ 完了にする
-                                  </button>
-                                </div>
-                              )}
-                            </>
-                          )}
-                        </li>
-                      ))}
+                      {shown.map((t) => row(t))}
                     </ul>
                   )}
                 </section>

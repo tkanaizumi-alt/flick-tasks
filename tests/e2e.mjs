@@ -75,6 +75,13 @@ check('依頼の完了 → 後続タスクに反映', (await A.call('/api/tasks'
 
 // 他の人のタスクを動かす・手伝い XP (1 回だけ)
 const tb = (await B.call('/api/tasks', 'POST', { tasks: [{ title: `${PREFIX} B の仕事` }] })).tasks[0]
+// 最近の動きから、そのタスクだけを開ける (タスクの ID と持ち主が付く)
+{
+  const row = (await A.call('/api/activity?kind=todo')).activity?.find((a) => a.text === tb.title)
+  check('最近の動きにタスクの ID が付く', row?.taskId === tb.id && !!row?.taskOwner && row.taskOwner === row.userId, row)
+  const rq = (await A.call('/api/activity')).activity?.find((a) => a.kind === 'request' && a.taskId === req.task.id)
+  check('依頼の動きは、依頼された人のタスクを開く', !!rq && rq.taskOwner !== rq.userId, rq)
+}
 const moved = await A.call(`/api/tasks/${tb.id}/move`, 'POST', { status: 'done' })
 check('他の人のタスクを完了に', moved.task?.status === 'done' && moved.xp?.amount > 0, moved)
 await B.call(`/api/tasks/${tb.id}`, 'PATCH', { status: 'todo' })

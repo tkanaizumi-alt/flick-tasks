@@ -59,7 +59,7 @@ tasks.put('/tasks/:id/flag', async (c) => {
   const label = `${FLAGS[flag].icon} ${FLAGS[flag].label}`
   const stmts: D1PreparedStatement[] = [
     db.prepare('UPDATE tasks SET flag = ?, flag_note = ?, flag_to = ?, flag_at = ?, updated_at = ? WHERE id = ?').bind(flag, note, to?.id ?? null, now, now, id),
-    logActivity(db, user.id, 'flag', `${task.title}（${label}${to ? ` → ${to.name}` : ''}）`),
+    logActivity(db, user.id, 'flag', `${task.title}（${label}${to ? ` → ${to.name}` : ''}）`, id),
   ]
   const detail = note ? `「${task.title}」${note}` : `「${task.title}」`
   if (to) stmts.push(notify(db, to.id, user.id, 'wait', id, `${san(user.name)}があなたの確認を待っています: ${detail}`))
@@ -151,7 +151,7 @@ tasks.post('/tasks', async (c) => {
         )
         .bind(t.id, userId, t.title, t.note, t.status, t.position, t.createdAt, t.updatedAt, t.source, t.parentId, t.priority ?? null, t.due ?? null, t.due ? userId : null, t.due ? now : null),
     ),
-    ...added.map((t) => logActivity(db, userId, 'todo', t.title)),
+    ...added.map((t) => logActivity(db, userId, 'todo', t.title, t.id)),
   ])
   if (added.length) await countDaily(db, userId, 'adds', added.length)
   // XP 用の重さ判定はレスポンスを待たせず裏で行う
@@ -232,7 +232,7 @@ async function updateTask(db: D1Database, user: User, id: string, body: Patch) {
   const xp = body.status !== undefined ? await applyTaskXp(db, userId, before, body.status as Status) : null
   // 進行中にしたら「最近の動き」とデイリーミッションに記録
   if (body.status === 'doing' && before.status !== 'doing') {
-    await logActivity(db, userId, 'doing', before.title).run()
+    await logActivity(db, userId, 'doing', before.title, before.id).run()
     await countDaily(db, userId, 'doings')
   }
   // 依頼されたタスクを完了したら依頼した人に知らせる
@@ -319,7 +319,7 @@ async function ensureRecurring(db: D1Database, userId: string) {
            VALUES (?, ?, ?, ?, 'todo', ?, ?, ?, 'user', ?, ?)`,
         )
         .bind(id, userId, r.title, r.note, now - i, now, now, r.priority, r.id),
-      logActivity(db, userId, 'todo', r.title),
+      logActivity(db, userId, 'todo', r.title, id),
     )
   }
   await db.batch(stmts)

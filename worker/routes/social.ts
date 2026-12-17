@@ -29,7 +29,7 @@ social.post('/requests', async (c) => {
          VALUES (?, ?, ?, ?, 'todo', ?, ?, ?, 'user', ?, ?, ?, ?, ?)`,
       )
       .bind(id, to.id, title, cleanNote(body.note), now, now, now, user.id, follow?.id ?? null, due, due ? user.id : null, due ? now : null),
-    logActivity(db, user.id, 'request', `${title} → ${to.name}`),
+    logActivity(db, user.id, 'request', `${title} → ${to.name}`, id),
     notify(db, to.id, user.id, 'request', id, `${san(user.name)}から依頼: 「${title}」${due ? `（${due.slice(5).replace('-', '/')}まで）` : ''}`),
   ])
   await countDaily(db, to.id, 'adds')

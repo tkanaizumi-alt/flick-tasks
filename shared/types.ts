@@ -122,6 +122,10 @@ export interface Activity {
   kind: ActivityKind
   text: string
   createdAt: number
+  /** そのタスク (消したタスクや、タスクでない動きは null) */
+  taskId?: string | null
+  /** タスクの持ち主 (依頼は依頼された人) */
+  taskOwner?: string | null
 }
 
 /** 要対応: フラグ付き・期限切れ・依頼中のタスク */

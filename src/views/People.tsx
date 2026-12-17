@@ -62,7 +62,13 @@ export function People({ isAdmin = false, toast, onMeRenamed, onNoticesRead, onO
   const [notices, setNotices] = useState<Notice[]>([])
   const [noticeMore, setNoticeMore] = useState(false)
   const [showAllNotices, setShowAllNotices] = useState(false)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenIdRaw] = useState<string | null>(null)
+  // 開いた人の中で、そのタスクだけを見せる (null = その人のタスクをすべて)
+  const [focusId, setFocusId] = useState<string | null>(null)
+  const setOpenId = (id: string | null, task: string | null = null) => {
+    setOpenIdRaw(id)
+    setFocusId(task)
+  }
   const [requestTo, setRequestTo] = useState<string | null | undefined>(undefined) // undefined = 閉じている
   const [confirmClear, setConfirmClear] = useState(false)
   const feedRef = useRef({ kind: feedKind, user: feedUser })
@@ -169,8 +175,8 @@ export function People({ isAdmin = false, toast, onMeRenamed, onNoticesRead, onO
     }
   }
 
-  /** タスクをタップ: 自分のなら自分の画面で開き、他の人のならその人の詳細を開く */
-  const openTask = (ownerId: string, taskId: string) => (ownerId === meId ? onOpenMine?.(taskId) : setOpenId(ownerId))
+  /** タスクをタップ: 自分のなら自分の画面で開き、他の人のならそのタスクだけ (期限・リアクション・コメント) を開く */
+  const openTask = (ownerId: string, taskId: string) => (ownerId === meId ? onOpenMine?.(taskId) : setOpenId(ownerId, taskId))
 
   const reqList = requests?.[reqTab] ?? []
   const openReq = (requests?.received ?? []).filter((r) => r.task.status !== 'done').length
@@ -376,7 +382,15 @@ export function People({ isAdmin = false, toast, onMeRenamed, onNoticesRead, onO
             {activity.map((a, i) => {
               const day = dayLabel(a.createdAt)
               const head = i === 0 || dayLabel(activity[i - 1].createdAt) !== day
-              return <FeedRow key={a.id} a={a} head={head ? day : null} isAdmin={isAdmin} onDelete={() => removeLog(a.id)} onOpen={() => setOpenId(a.userId)} />
+              return <FeedRow
+                  key={a.id}
+                  a={a}
+                  head={head ? day : null}
+                  isAdmin={isAdmin}
+                  onDelete={() => removeLog(a.id)}
+                  onOpen={() => setOpenId(a.userId)}
+                  onOpenTask={a.taskId && a.taskOwner ? () => openTask(a.taskOwner!, a.taskId!) : undefined}
+                />
             })}
           </ul>
         )}
@@ -478,6 +492,7 @@ export function People({ isAdmin = false, toast, onMeRenamed, onNoticesRead, onO
           <PersonSheet
             key={openId}
             id={openId}
+            taskId={focusId}
             meId={meId}
             onClose={() => setOpenId(null)}
             canRename={isAdmin}
@@ -510,7 +525,7 @@ export function People({ isAdmin = false, toast, onMeRenamed, onNoticesRead, onO
   )
 }
 
-function FeedRow({ a, head, isAdmin, onDelete, onOpen }: { a: Activity; head: string | null; isAdmin: boolean; onDelete: () => void; onOpen: () => void }) {
+function FeedRow({ a, head, isAdmin, onDelete, onOpen, onOpenTask }: { a: Activity; head: string | null; isAdmin: boolean; onDelete: () => void; onOpen: () => void; onOpenTask?: () => void }) {
   return (
     <>
       {head && (
@@ -522,11 +537,12 @@ function FeedRow({ a, head, isAdmin, onDelete, onOpen }: { a: Activity; head: st
         <button className="feed-av" onClick={onOpen} aria-label={`${a.name}の詳細`}>
           <Avatar name={a.name} picture={a.picture} skin={a.skin} size={26} />
         </button>
-        <span className="feed-text">
+        {/* 文字を押すとそのタスクだけを開く (消したタスクは開けないので、その人の画面) */}
+        <button className="feed-text feed-open" onClick={onOpenTask ?? onOpen} data-testid="feed-open">
           <b>{a.name}</b>
           <span className={`feed-mark t-${a.kind}`}> {FEED_MARK[a.kind] ?? '・'} </span>
           {a.text}
-        </span>
+        </button>
         <time>{clock(a.createdAt)}</time>
         {isAdmin && (
           <button className="feed-del" onClick={onDelete} aria-label="このログを削除" data-testid="feed-del">

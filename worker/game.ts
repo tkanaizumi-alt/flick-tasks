@@ -182,8 +182,9 @@ const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
 /** SP のタネ: SP+1 する文 */
 export const addSeed = (db: D1Database, userId: string) => db.prepare('UPDATE players SET bonus_sp = bonus_sp + 1, updated_at = ? WHERE user_id = ?').bind(Date.now(), userId)
 
-export const logActivity = (db: D1Database, userId: string, kind: string, text: string) =>
-  db.prepare('INSERT INTO activity (user_id, kind, text, created_at) VALUES (?, ?, ?, ?)').bind(userId, kind, text, Date.now())
+/** 最近の動きに残す。taskId があると、みんなの画面でそのタスクだけを開ける */
+export const logActivity = (db: D1Database, userId: string, kind: string, text: string, taskId: string | null = null) =>
+  db.prepare('INSERT INTO activity (user_id, kind, text, created_at, task_id) VALUES (?, ?, ?, ?, ?)').bind(userId, kind, text, Date.now(), taskId)
 
 export interface XpChange {
   amount: number
@@ -261,7 +262,7 @@ export async function applyTaskXp(db: D1Database, userId: string, before: any, n
       db
         .prepare('UPDATE tasks SET xp_awarded = ?, gold_awarded = ?, xp_job = ?, done_at = ?, boosted = ? WHERE id = ?')
         .bind(amount, gold, jobId, now, boosted, before.id),
-      logActivity(db, userId, 'done', before.title),
+      logActivity(db, userId, 'done', before.title, before.id),
     ]
     if (level > prevLevel) stmts.push(logActivity(db, userId, 'levelup', `Lv${level}`))
     for (const j of opened) stmts.push(logActivity(db, userId, 'job', `${j.icon} ${j.name}`))

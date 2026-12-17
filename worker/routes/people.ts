@@ -76,8 +76,8 @@ people.get('/activity', async (c) => {
   const before = Number(c.req.query('before')) || Number.MAX_SAFE_INTEGER
   const user = c.req.query('user')
   const { results } = await c.env.DB.prepare(
-    `SELECT a.id, a.user_id, a.kind, a.text, a.created_at, u.name, u.display_name, u.email, u.picture, p.skin
-       FROM activity a JOIN users u ON u.id = a.user_id LEFT JOIN players p ON p.user_id = a.user_id
+    `SELECT a.id, a.user_id, a.kind, a.text, a.created_at, u.name, u.display_name, u.email, u.picture, p.skin, t.id AS task_id, t.user_id AS task_owner
+       FROM activity a JOIN users u ON u.id = a.user_id LEFT JOIN players p ON p.user_id = a.user_id LEFT JOIN tasks t ON t.id = a.task_id
       WHERE a.kind IN (${kinds.map(() => '?').join(',')}) AND a.created_at < ? ${isId(user) ? 'AND a.user_id = ?' : ''}
       ORDER BY a.created_at DESC LIMIT ${FEED_PAGE + 1}`,
   )
@@ -96,6 +96,9 @@ people.get('/activity', async (c) => {
       kind: r.kind,
       text: r.text,
       createdAt: r.created_at,
+      // 消したタスクは開けない
+      taskId: r.task_id ?? null,
+      taskOwner: r.task_owner ?? null,
     }))
   return c.json({ activity, more: rows.length > FEED_PAGE, cursor: rows[Math.min(rows.length, FEED_PAGE) - 1]?.created_at ?? null })
 })

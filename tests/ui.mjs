@@ -391,6 +391,28 @@ async function run(label, viewport) {
     })
   }
 
+  await step('最近の動きの文字を押すと、そのタスクだけ (期限・コメント) が開く', async () => {
+    await dismiss()
+    await page.getByTestId('nav-people').click()
+    await page.getByTestId('feed-tab-all').click()
+    await page.getByTestId('feed-open').first().waitFor({ timeout: 10000 })
+    const me = (await (await page.request.get(`${base}/api/me`)).json()).user?.id
+    const feed = (await (await page.request.get(`${base}/api/activity?kind=all`)).json()).activity
+    const i = feed.findIndex((a) => a.taskId && a.taskOwner && a.taskOwner !== me)
+    if (i < 0) return true // 他の人の動きがまだない
+    await page.getByTestId('feed-open').nth(i).click()
+    await page.getByTestId('ps-focus').waitFor({ timeout: 8000 })
+    await page.waitForTimeout(600)
+    const n = await page.getByTestId('person-task').count()
+    const gone = await page.getByTestId('ps-focus-gone').count()
+    const comments = await page.locator('.ps-comments').count()
+    await page.getByTestId('ps-show-all').click()
+    await page.getByTestId('ps-focus').waitFor({ state: 'detached' })
+    await page.keyboard.press('Escape')
+    await page.getByTestId('person-sheet').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {})
+    return (n === 1 && comments === 1) || gone === 1 ? true : { n, gone, comments }
+  })
+
   await step('みんなの画面', async () => {
     await page.getByTestId('nav-people').click()
     await page.waitForTimeout(1200)
