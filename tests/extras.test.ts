@@ -67,8 +67,13 @@ describe('ゲームの追加要素', () => {
     expect(computeXp({ ...base, extras: [{ label: pet.name, gold: pet.gold }] }).gold).toBe(11)
     const byAch = PETS.filter((p) => p.need.stat === 'achievements').map((p) => p.need.goal)
     expect(byAch).toEqual([...byAch].sort((a, b) => a - b))
-    expect(PETS).toHaveLength(12)
-    expect(new Set(PETS.map((p) => p.id)).size).toBe(12)
+    expect(PETS).toHaveLength(19)
+    expect(new Set(PETS.map((p) => p.id)).size).toBe(19)
+    expect(new Set(PETS.map((p) => p.name)).size).toBe(19)
+    expect(new Set(PETS.map((p) => p.emoji)).size).toBe(19)
+    // ルーシーと同じ強さのペットが、ルーシーのほかに 7 匹いる
+    const lucy = PETS.find((p) => p.id === 'bird')!
+    expect(PETS.filter((p) => p.xp === lucy.xp && p.gold === lucy.gold && p.id !== 'bird')).toHaveLength(7)
   })
   it('負けたときのアドバイス', () => {
     const enemy = enemyForStage(5)

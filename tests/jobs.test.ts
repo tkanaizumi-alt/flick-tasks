@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BASE_JOBS, FAV_WEAPON_ATK, effectiveStats, favWeapon, masterStage, masterText, masterTotal, type BattleStats, type Item } from '../shared/game'
 import { SPECIALS, TECHS } from '../shared/turn'
-import { ADVANCED_JOBS, ALL_JOBS, JOB_MAP, JOB_UNLOCK_LEVEL, SECRET_JOBS, unlockedJobs } from '../worker/jobs'
+import { ADVANCED_JOBS, ALL_JOBS, JOB_MAP, JOB_STARS, JOB_UNLOCK_LEVEL, SECRET_JOBS, unlockedJobs } from '../worker/jobs'
 
 const lv = (ids: string[], level = JOB_UNLOCK_LEVEL) => Object.fromEntries(ids.map((id) => [id, level]))
 const weapon = (name: string): Item => ({ id: 'w', slot: 'weapon', name, icon: 'weapon', rarity: 'R', atk: 20, hp: 0, crit: 0, heal: 0, effect: null })
@@ -73,5 +73,31 @@ describe('マスター報酬', () => {
     expect(masterText({ atk: 0.04, crit: 4 })).toBe('攻撃+4%・会心+4%')
     expect(masterText({ xp: 0.04 })).toBe('タスクのXP+4%')
     expect(masterText({ guard: 0.04 })).toBe('受けるダメージ-4%')
+  })
+})
+
+describe('強さの☆', () => {
+  it('どの職業にも ☆1〜5 (0.5 刻み) が付いている', () => {
+    for (const j of ALL_JOBS) expect([1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5], j.id).toContain(JOB_STARS[j.id])
+    expect(Object.keys(JOB_STARS).sort()).toEqual(ALL_JOBS.map((j) => j.id).sort())
+  })
+  it('上位職は元の基本職より弱くならず、勇者と英傑は ☆5', () => {
+    for (const a of ADVANCED_JOBS) expect(JOB_STARS[a.id], a.id).toBeGreaterThanOrEqual(JOB_STARS[a.from])
+    expect(JOB_STARS.hero).toBe(5)
+    expect(JOB_STARS.legend).toBe(5)
+  })
+  it('☆5 は 2 つ、ほかのランクは同じ数ずつ', () => {
+    const count: Record<number, number> = {}
+    for (const j of ALL_JOBS) count[JOB_STARS[j.id]] = (count[JOB_STARS[j.id]] ?? 0) + 1
+    expect(count[5]).toBe(2)
+    const rest = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5].map((s) => count[s] ?? 0)
+    expect(Math.max(...rest) - Math.min(...rest)).toBeLessThanOrEqual(1)
+  })
+  it('基本職 ☆1〜1.5、上位職 ☆2〜2.5、複合職 ☆3〜4.5 (勇者・英傑は ☆5)', () => {
+    for (const j of ALL_JOBS) {
+      const s = JOB_STARS[j.id]
+      const ok = j.tier === 1 ? s <= 1.5 : j.tier === 2 ? s >= 2 && s <= 2.5 : j.id === 'hero' || j.id === 'legend' ? s === 5 : s >= 3 && s <= 4.5
+      expect(ok, `${j.id} ☆${s}`).toBe(true)
+    }
   })
 })

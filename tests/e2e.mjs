@@ -676,6 +676,7 @@ check('知らない種類は断る', (await B.call(`/api/tasks/${rt.id}/reaction
   const p = (await A.call('/api/player')).player
   check('見つかっていない職業・隠しスキルは数だけ返す', typeof p.lockedJobs === 'number' && p.lockedJobs > 0 && typeof p.lockedSecrets === 'number', { lockedJobs: p.lockedJobs, lockedSecrets: p.lockedSecrets })
   check('職業ごとに得意武器とマスター報酬が付く', p.jobs.every((j) => j.weapons?.length > 0 && j.master?.text && [0, 1, 2].includes(j.master.stage)), p.jobs.map((j) => [j.id, j.weapons, j.master]))
+  check('職業ごとに強さの☆ (1〜5、0.5 刻み) が付く', p.jobs.every((j) => Number.isInteger(j.stars * 2) && j.stars >= 1 && j.stars <= 5), p.jobs.map((j) => [j.id, j.stars]))
   check('新しい基本職 (槍兵・弓使い・吟遊詩人) が選べる', ['lancer', 'archer', 'bard'].every((id) => p.jobs.some((j) => j.id === id)), p.jobs.map((j) => j.id))
   const before = p.job.id
   const rj = await A.call('/api/player/job', 'POST', { job: 'lancer' })

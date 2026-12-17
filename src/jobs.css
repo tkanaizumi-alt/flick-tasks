@@ -42,6 +42,10 @@
 .job-bar span { display: block; height: 100%; background: var(--c-todo); transform-origin: left; }
 .job-on { flex: none; font-size: 11px; font-weight: 800; color: var(--c-todo); }
 /* 得意武器・マスター報酬 */
+.job-stars { --star-off: #d5d8e0; margin-left: auto; font-size: 12px; letter-spacing: 1px; white-space: nowrap; }
+.job-stars i { font-style: normal; color: var(--star-off); }
+.job-stars i.full { color: #f0a400; }
+.job-stars i.half { color: transparent; background: linear-gradient(90deg, #f0a400 50%, var(--star-off) 50%); -webkit-background-clip: text; background-clip: text; }
 .job-weapons { font-size: 11px; font-weight: 750; color: var(--ink-2); }
 .job-master { font-size: 11px; font-weight: 700; color: var(--ink-3); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .job-master b { font-size: 10px; font-weight: 800; padding: 0 6px; border-radius: 6px; background: rgba(20, 28, 48, 0.06); color: var(--ink-3); }

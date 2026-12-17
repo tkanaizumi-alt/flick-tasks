@@ -63,6 +63,8 @@ export interface JobProgress {
   weapons?: WeaponKind[]
   /** マスター報酬の中身 (Lv30 のときの全部) と、今の段階 (0 まだ / 1 半分 / 2 全部) */
   master?: { text: string; stage: 0 | 1 | 2 }
+  /** 強さの目安 (☆1〜5、0.5 刻み)。npm run sim:jobs の「勝てるステージ」から決めている */
+  stars?: number
 }
 
 export interface PlayerState {

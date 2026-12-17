@@ -2,7 +2,7 @@
 // Lv ごとに、職業ごとに一番合う SP の振り方で「勝率 50% で勝てる一番先のステージ」と、腕試しの勝率を出す
 import { it } from 'vitest'
 import { BASE_JOBS, duelRate, enemyForStage, rollItem, winRate, type BattleStats, type Item, type JobDef } from '../shared/game'
-import { ADVANCED_JOBS, SECRET_JOBS } from '../worker/jobs'
+import { ADVANCED_JOBS, JOB_STARS, SECRET_JOBS } from '../worker/jobs'
 
 /** SP の振り方 (攻撃・体力・会心・回復の割合) */
 const PLANS: Record<string, [number, number, number, number]> = {
@@ -30,6 +30,29 @@ const build = (job: JobDef, level: number, plan: keyof typeof PLANS, stage: numb
   jobLevel: Math.min(30, Math.max(1, Math.floor(level / 2))),
   ...gearFor(stage),
 })
+/**
+ * 細かい強さ: 勝てる一番先のステージ + 次のステージの勝率 (0〜0.5 を 0〜1 に広げる)。
+ * 同じステージまで勝てる職業どうしも、次のステージでの粘り強さで差が付く
+ */
+const fineReach = (job: JobDef, level: number) => {
+  let best = 0
+  for (const plan of Object.keys(PLANS) as (keyof typeof PLANS)[]) {
+    let s = 1
+    let w = 1
+    while (s < 60 && (w = winRate(build(job, level, plan, s), enemyForStage(s), 40)) >= 0.5) s++
+    best = Math.max(best, s - 1 + w * 2)
+  }
+  return best
+}
+/**
+ * ☆の決め方: Lv5〜30 の細かい強さの合計で並べ、上の 2 つを ☆5、残りを ☆1〜4.5 の 8 段階に同じ数ずつ分ける
+ */
+export const starsByRank = (scores: { id: string; score: number }[]) => {
+  const sorted = [...scores].sort((x, y) => x.score - y.score)
+  const rest = sorted.length - 2
+  return Object.fromEntries(sorted.map((j, i) => [j.id, i >= rest ? 5 : 1 + Math.floor((i * 8) / rest) / 2]))
+}
+
 /** 勝率 50% 以上で勝てる一番先のステージ (その職業に一番合う振り方で) */
 const reach = (job: JobDef, level: number, only?: keyof typeof PLANS) => {
   let best = 0
@@ -44,6 +67,17 @@ const reach = (job: JobDef, level: number, only?: keyof typeof PLANS) => {
   }
   return { best, plan: bestPlan }
 }
+
+it('職業の☆', () => {
+  const jobs = [...BASE_JOBS, ...ADVANCED_JOBS, ...SECRET_JOBS]
+  const levels = [5, 10, 15, 20, 30]
+  const scores = jobs.map((j) => ({ id: j.id, name: j.name, score: levels.reduce((a, l) => a + fineReach(j, l), 0) }))
+  const stars = starsByRank(scores)
+  console.log('\n■ ☆の目安 (弱い順。worker/jobs.ts の JOB_STARS と違えば !)')
+  for (const j of [...scores].sort((x, y) => x.score - y.score)) {
+    console.log(j.name.padEnd(8, '　') + j.score.toFixed(2).padStart(7) + '  ☆' + stars[j.id] + (JOB_STARS[j.id] === stars[j.id] ? '' : `  ! 今は☆${JOB_STARS[j.id]}`))
+  }
+}, 600_000)
 
 it('職業ごとの強さ', () => {
   const jobs = [...BASE_JOBS, ...ADVANCED_JOBS, ...SECRET_JOBS]

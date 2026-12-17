@@ -44,6 +44,7 @@
 :root[data-theme='dark'] .job.t2 { background: linear-gradient(160deg, hsla(46, 35%, 14%, 1), hsla(0, 0%, 12%, 1)); }
 :root[data-theme='dark'] .job.t3 { background: linear-gradient(160deg, hsla(269, 35%, 14%, 1), hsla(205, 35%, 14%, 1) 60%, hsla(0, 0%, 12%, 1)); }
 :root[data-theme='dark'] .job-master-total { background: hsla(46, 35%, 14%, 1); color: #f5c76a; }
+:root[data-theme='dark'] .job-stars { --star-off: #4a4f5c; }
 :root[data-theme='dark'] .job-master.s1 b { background: hsla(46, 45%, 22%, 1); color: #f5c76a; }
 :root[data-theme='dark'] .secret-skill { background: linear-gradient(160deg, hsla(40, 35%, 13%, 1), hsla(0, 0%, 12%, 1)); }
 :root[data-theme='dark'] .feed-pill { background: hsla(0, 0%, 12%, 1); }

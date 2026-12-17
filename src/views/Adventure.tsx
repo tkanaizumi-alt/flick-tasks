@@ -709,6 +709,13 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
                         {j.name}
                         {j.tier === 2 && <em>上位職</em>}
                         {j.tier === 3 && <em>複合職</em>}
+                        {j.stars && (
+                          <span className="job-stars" title={`強さ ☆${j.stars} / 5`} aria-label={`強さ ☆${j.stars} / 5`} data-testid="job-stars" data-stars={j.stars}>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <i key={n} className={j.stars! >= n ? 'full' : j.stars! >= n - 0.5 ? 'half' : ''}>★</i>
+                            ))}
+                          </span>
+                        )}
                       </span>
                       <span className="job-desc">{j.desc}</span>
                       {(j.weapons?.length ?? 0) > 0 && (

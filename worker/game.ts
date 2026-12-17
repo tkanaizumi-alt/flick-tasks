@@ -1,7 +1,7 @@
 import type { Env } from './env'
 import { san } from '../shared/types'
 import { track } from './usage'
-import { ALL_JOBS, JOB_MAP, lockedJobCount, newlyUnlocked, unlockedJobs } from './jobs'
+import { ALL_JOBS, JOB_MAP, JOB_STARS, lockedJobCount, newlyUnlocked, unlockedJobs } from './jobs'
 import { SECRET_MAP, bonusOf, lockedSecretCount, visibleSecrets } from './secrets'
 import { achievementStats, doneDays, jstDayNo } from './achievements'
 import { ACHIEVEMENT_MAP, streakOf } from '../shared/achievements'
@@ -155,6 +155,7 @@ export async function getPlayer(db: D1Database, userId: string): Promise<PlayerS
       ...jobLevelInfo(jobXp[j.id] ?? 0),
       weapons: j.weapons ?? [],
       master: { text: masterText(j.master), stage: masterStage(levels[j.id]) },
+      stars: JOB_STARS[j.id],
     })),
     lockedJobs: lockedJobCount(levels),
     secretSkills: visibleSecrets(ownedSkills),
