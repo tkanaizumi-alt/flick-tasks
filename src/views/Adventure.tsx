@@ -19,7 +19,12 @@ import {
   canLearn,
   effectiveStats,
   enemyForStage,
+  FAV_WEAPON_ATK,
+  isFavWeapon,
   levelInfo,
+  masterText,
+  MASTER_HALF,
+  weaponsText,
   skinCondition,
   skinUnlocked,
   spInfo,
@@ -444,9 +449,15 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
             <div className="equip-slots">
               {SLOTS.map((s) => {
                 const item = player.items.find((i) => i.id === player.equipped[s.key])
+                const fav = !!item && isFavWeapon(player.job, item)
                 return (
                   <button key={s.key} className={`equip-slot ${item ? `r-${item.rarity}` : 'vacant'}`} onClick={() => item && setOpenItem(item)} data-testid={`slot-${s.key}`}>
                     <span className="slot-part">{s.label}</span>
+                    {fav && (
+                      <span className="fav-badge" data-testid="fav-weapon" title={`${player.job.name}の得意武器: 攻撃+${Math.round(FAV_WEAPON_ATK * 100)}%`}>
+                        得意
+                      </span>
+                    )}
                     <GearIcon slot={s.key} rarity={item?.rarity} name={item?.name} />
                     <span className="slot-label">{item?.name ?? 'なし'}</span>
                   </button>
@@ -522,7 +533,7 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
             ) : (
               <div className="inv-grid">
                 {items.map((it) => (
-                  <ItemCard key={it.id} item={it} equipped={Object.values(player.equipped).includes(it.id)} onClick={() => setOpenItem(it)} />
+                  <ItemCard key={it.id} item={it} equipped={Object.values(player.equipped).includes(it.id)} fav={isFavWeapon(player.job, it)} onClick={() => setOpenItem(it)} />
                 ))}
               </div>
             )}
@@ -700,6 +711,17 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
                         {j.tier === 3 && <em>複合職</em>}
                       </span>
                       <span className="job-desc">{j.desc}</span>
+                      {(j.weapons?.length ?? 0) > 0 && (
+                        <span className="job-weapons" data-testid="job-weapons">
+                          得意武器: {weaponsText(j.weapons)}
+                        </span>
+                      )}
+                      {j.master?.text && (
+                        <span className={`job-master s${j.master.stage}`} data-testid="job-master">
+                          🎖️ マスター報酬: {j.master.text}
+                          <b>{j.master.stage === 2 ? '★★ 獲得' : j.master.stage === 1 ? '★ 半分獲得' : `Lv${MASTER_HALF}で半分`}</b>
+                        </span>
+                      )}
                       <span className="job-lv">
                         職業Lv {j.max ? 'MAX' : j.level}
                         <span className="job-bar">
@@ -722,7 +744,14 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
                 </div>
               )}
             </div>
-            <p className="muted job-note">今の職業の職業Lvが1上がるごとに攻撃・体力+1%（最大+30%）</p>
+            {player.masterTotal && masterText(player.masterTotal) && (
+              <p className="job-master-total" data-testid="master-total">
+                🎖️ マスター報酬の合計（どの職業でも効く）: {masterText(player.masterTotal)}
+              </p>
+            )}
+            <p className="muted job-note">
+              今の職業の職業Lvが1上がるごとに攻撃・体力+1%（最大+30%）。得意武器を装備すると攻撃+{Math.round(FAV_WEAPON_ATK * 100)}%。職業Lv{MASTER_HALF}でマスター報酬の半分、Lv30（MAX）で全部が、ほかの職業に変えても残ります
+            </p>
           </section>
 
           <section className="panel glass">
@@ -911,6 +940,7 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
               if (await run(() => api.sell(openItem.id))) setOpenItem(null)
             }}
             materials={materialsFor(openItem, player.items, Object.values(player.equipped) as string[])}
+            job={player.job}
             gold={player.gold}
             stage={player.stage}
             onReforge={async () => {

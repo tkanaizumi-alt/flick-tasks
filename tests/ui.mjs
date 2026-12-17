@@ -330,6 +330,26 @@ async function run(label, viewport) {
     return (await page.getByTestId('shop').innerText()).includes('みんなに差し入れ')
   })
 
+  await step('冒険職: 新しい職業・得意武器・マスター報酬が見えて、槍兵に変えられる', async () => {
+    await dismiss()
+    await page.getByTestId('nav-game').click()
+    await page.getByTestId('adv-train').click()
+    await page.getByTestId('job-lancer').waitFor()
+    const weapons = await page.getByTestId('job-weapons').count()
+    const masters = await page.getByTestId('job-master').count()
+    const jobs = await page.locator('[data-testid^="job-"].job').count()
+    const before = await page.locator('.job.on').getAttribute('data-testid')
+    if (before !== 'job-lancer') {
+      await page.getByTestId('job-lancer').click()
+      await page.locator('[data-testid="job-lancer"].on').waitFor({ timeout: 10000 })
+      if (before) {
+        await page.getByTestId(before).click()
+        await page.locator(`[data-testid="${before}"].on`).waitFor({ timeout: 10000 })
+      }
+    }
+    return jobs >= 8 && weapons === jobs && masters === jobs
+  })
+
   await step('文字の大きさを変える', async () => {
     const before = await page.locator('#memo').boundingBox()
     await page.getByTestId('avatar').click()

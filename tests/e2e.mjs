@@ -675,6 +675,13 @@ check('知らない種類は断る', (await B.call(`/api/tasks/${rt.id}/reaction
   check('受け取るものがないときは断る', (await A.call('/api/missions/claim-all', 'POST', {})).status === 400)
   const p = (await A.call('/api/player')).player
   check('見つかっていない職業・隠しスキルは数だけ返す', typeof p.lockedJobs === 'number' && p.lockedJobs > 0 && typeof p.lockedSecrets === 'number', { lockedJobs: p.lockedJobs, lockedSecrets: p.lockedSecrets })
+  check('職業ごとに得意武器とマスター報酬が付く', p.jobs.every((j) => j.weapons?.length > 0 && j.master?.text && [0, 1, 2].includes(j.master.stage)), p.jobs.map((j) => [j.id, j.weapons, j.master]))
+  check('新しい基本職 (槍兵・弓使い・吟遊詩人) が選べる', ['lancer', 'archer', 'bard'].every((id) => p.jobs.some((j) => j.id === id)), p.jobs.map((j) => j.id))
+  const before = p.job.id
+  const rj = await A.call('/api/player/job', 'POST', { job: 'lancer' })
+  check('槍兵に変えると、得意武器は槍', rj.player?.job?.id === 'lancer' && rj.player.job.weapons?.includes('spear'), rj.player?.job)
+  check('まだ見つけていない上位職には変えられない', (await A.call('/api/player/job', 'POST', { job: 'legend' })).status === 400)
+  await A.call('/api/player/job', 'POST', { job: before })
 }
 
 // 後片付け

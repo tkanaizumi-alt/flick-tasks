@@ -20,10 +20,10 @@ describe('複合職 (隠し職業)', () => {
     expect(newlyUnlocked(lv(['mage']), 'archmage', JOB_UNLOCK_LEVEL).map((j) => j.id)).toEqual([])
     expect(newlyUnlocked(lv(['blademaster']), 'archmage', JOB_UNLOCK_LEVEL).map((j) => j.id)).toContain('spellblade')
   })
-  it('上位職のどの 2 つの組み合わせにも複合職がある (10 通り)', () => {
+  it('最初の上位職 5 つのどの 2 つの組み合わせにも複合職がある (10 通り)', () => {
+    const first = ADV.slice(0, 5)
     const pairs = new Set(SECRET_JOBS.filter((j) => j.requires.length === 2).map((j) => j.requires.slice().sort().join('+')))
-    for (let i = 0; i < ADV.length; i++) for (let k = i + 1; k < ADV.length; k++) expect(pairs.has([ADV[i], ADV[k]].sort().join('+'))).toBe(true)
-    expect(pairs.size).toBe(10)
+    for (let i = 0; i < first.length; i++) for (let k = i + 1; k < first.length; k++) expect(pairs.has([first[i], first[k]].sort().join('+'))).toBe(true)
   })
   it('勇者は上位職 5 つすべてが条件', () => {
     expect(unlockedJobs(lv(ADV.slice(0, 4))).some((j) => j.id === 'hero')).toBe(false)

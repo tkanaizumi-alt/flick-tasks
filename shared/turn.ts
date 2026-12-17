@@ -45,6 +45,12 @@ export const TECHS: Record<string, TechDef> = Object.fromEntries(
       { id: 'fire', name: '火球', icon: '🔥', desc: '攻撃×1.1。2ターンやけど（攻撃の15%）', cd: 3, fx: 'fire', mult: 1.1, buff: { kind: 'dot', turns: 2, value: 0.15 } },
       { id: 'ice', name: '氷結', icon: '❄️', desc: '攻撃×0.6。60%で敵の攻撃・ためを止める（強攻撃は止められない）', cd: 4, fx: 'ice', mult: 0.6, stun: 0.6 },
       { id: 'brave', name: '勇気の剣', icon: '🌠', desc: '攻撃×1.2。体力を5%回復', cd: 3, fx: 'holy', mult: 1.2, heal: 0.05 },
+      { id: 'pierce', name: '貫き', icon: '🔱', desc: '攻撃×1.3', cd: 2, fx: 'stab', mult: 1.3 },
+      { id: 'jump', name: '竜の跳躍', icon: '🐉', desc: '攻撃×1.4。30%で敵の攻撃・ためを止める', cd: 4, fx: 'slash', mult: 1.4, stun: 0.3 },
+      { id: 'volley', name: '連射', icon: '🏹', desc: '3回攻撃（各×0.4）', cd: 2, fx: 'double', mult: 0.4, hits: 3 },
+      { id: 'aim', name: '精密射撃', icon: '🎯', desc: '攻撃×0.9。必ず会心', cd: 3, fx: 'stab', mult: 0.9, crit: true },
+      { id: 'cheer', name: '応援歌', icon: '🎵', desc: '攻撃×0.4。そのあと3ターン攻撃+20%', cd: 4, fx: 'buff', mult: 0.4, buff: { kind: 'atk', turns: 3, value: 0.2 } },
+      { id: 'lullaby', name: '子守唄', icon: '🌙', desc: '体力を10%回復。45%で敵の攻撃・ためを止める', cd: 4, fx: 'pray', mult: 0, heal: 0.1, stun: 0.45 },
     ] as TechDef[]
   ).map((t) => [t.id, t]),
 )
@@ -71,6 +77,9 @@ export const SPECIALS: Record<string, SpecialDef> = Object.fromEntries(
       { id: 'bless', name: '大いなる祝福', icon: '🌈', desc: '攻撃×1.2・体力を20%回復', fx: 'pray', mult: 1.2, heal: 0.2 },
       { id: 'meteor', name: '星降り', icon: '☄️', desc: '3回攻撃（各×0.7）', fx: 'meteor', mult: 0.7, hits: 3 },
       { id: 'hero', name: '天翔ける剣', icon: '🌠', desc: '攻撃×2・体力を10%回復', fx: 'meteor', mult: 2, heal: 0.1 },
+      { id: 'dragon', name: '天竜落とし', icon: '🐉', desc: '2回攻撃（各×1.0）', fx: 'meteor', mult: 1, hits: 2 },
+      { id: 'arrows', name: '千本の矢', icon: '🏹', desc: '5回攻撃（各×0.4）', fx: 'meteor', mult: 0.4, hits: 5 },
+      { id: 'aria', name: '終幕のアリア', icon: '🎼', desc: '攻撃×1.4・体力を15%回復', fx: 'holy', mult: 1.4, heal: 0.15 },
     ] as SpecialDef[]
   ).map((t) => [t.id, t]),
 )

@@ -1,7 +1,7 @@
 import type { Env } from './env'
 import { san } from '../shared/types'
 import { track } from './usage'
-import { JOB_MAP, lockedJobCount, newlyUnlocked, unlockedJobs } from './jobs'
+import { ALL_JOBS, JOB_MAP, lockedJobCount, newlyUnlocked, unlockedJobs } from './jobs'
 import { SECRET_MAP, bonusOf, lockedSecretCount, visibleSecrets } from './secrets'
 import { achievementStats, doneDays, jstDayNo } from './achievements'
 import { ACHIEVEMENT_MAP, streakOf } from '../shared/achievements'
@@ -74,6 +74,9 @@ import {
   jstDayStart,
   jstToday,
   levelInfo,
+  masterStage,
+  masterText,
+  masterTotal,
   missionProgress,
   rollItem,
   simulateBattle,
@@ -81,6 +84,7 @@ import {
   STATS,
   type DailyCounts,
   type Item,
+  type MasterReward,
   type PlayerState,
   type Rarity,
   type Slot,
@@ -126,6 +130,8 @@ export async function getPlayer(db: D1Database, userId: string): Promise<PlayerS
   const jobXp: Record<string, number> = Object.fromEntries((jobRows.results as any[]).map((j) => [j.job_id, j.xp]))
   const levels = Object.fromEntries(Object.keys(JOB_MAP).map((id) => [id, jobLevelInfo(jobXp[id] ?? 0).level]))
   const choices = unlockedJobs(levels)
+  // マスター報酬: 職業Lv15 で半分、Lv30 で全部が、どの職業でも効く
+  const mt = masterTotal(ALL_JOBS.map((j) => ({ master: j.master, level: levels[j.id] })))
   // 選べない職業 (データ不整合など) なら初期職業として扱う
   const job = choices.find((j) => j.id === r.job) ?? DEFAULT_JOB
   const ownedSkills = (skills.results as any[]).map((s) => s.skill_id as string)
@@ -147,11 +153,14 @@ export async function getPlayer(db: D1Database, userId: string): Promise<PlayerS
       tier: j.tier,
       xp: jobXp[j.id] ?? 0,
       ...jobLevelInfo(jobXp[j.id] ?? 0),
+      weapons: j.weapons ?? [],
+      master: { text: masterText(j.master), stage: masterStage(levels[j.id]) },
     })),
     lockedJobs: lockedJobCount(levels),
     secretSkills: visibleSecrets(ownedSkills),
     lockedSecrets: lockedSecretCount(ownedSkills),
-    bonus: withSkinBonus(bonusOf(ownedSkills), r.skin),
+    bonus: withMaster(withSkinBonus(bonusOf(ownedSkills), r.skin), mt),
+    masterTotal: mt,
     skin: r.skin && (SKIN_MAP[r.skin] || EVENT_SKIN_MAP[r.skin]) ? r.skin : null,
     pet: r.pet && PET_MAP[r.pet] ? r.pet : null,
     petLevels: Object.fromEntries((petRows.results as any[]).map((x) => [x.pet_id as string, x.level as number])),
@@ -178,6 +187,19 @@ function withSkinBonus(b: ReturnType<typeof bonusOf>, skin: string | null) {
   return { ...b, atk: b.atk * (1 + (e.atk ?? 0)), hp: b.hp * (1 + (e.hp ?? 0)), crit: b.crit + (e.crit ?? 0) }
 }
 
+/** マスター報酬の戦闘の分 (攻撃・体力・会心・会心ダメージ・回復・守り) を隠しスキルの効果に重ねる。XP・ゴールドはタスク完了のときに足す */
+function withMaster(b: ReturnType<typeof bonusOf>, m: MasterReward) {
+  return {
+    ...b,
+    atk: b.atk * (1 + (m.atk ?? 0)),
+    hp: b.hp * (1 + (m.hp ?? 0)),
+    crit: b.crit + (m.crit ?? 0),
+    critDmg: b.critDmg + (m.critDmg ?? 0),
+    heal: b.heal + (m.heal ?? 0),
+    guard: b.guard * (1 - (m.guard ?? 0)),
+  }
+}
+
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
 /** SP のタネ: SP+1 する文 */
 export const addSeed = (db: D1Database, userId: string) => db.prepare('UPDATE players SET bonus_sp = bonus_sp + 1, updated_at = ? WHERE user_id = ?').bind(Date.now(), userId)
@@ -194,6 +216,8 @@ export interface XpChange {
   leveledUp: boolean
   /** この完了で上位職・複合職が解放された */
   unlocked?: { name: string; icon: string; tier: number } | null
+  /** この完了で今の職業のマスター報酬が増えた (1 半分 / 2 全部) */
+  mastered?: { name: string; icon: string; stage: 1 | 2; text: string } | null
 }
 
 /** 職業 XP が amount 増えたときに新しく解放される職業 (上の段のものから) */
@@ -251,6 +275,10 @@ export async function applyTaskXp(db: D1Database, userId: string, before: any, n
     // XP 2 倍チケットを使ったか (完了を戻したら返す)
     const boosted = (player.boostLeft ?? 0) > 0 && amount > 0 ? 1 : 0
     const unlocked = opened[0] ?? null
+    const jobBefore = player.jobLevel
+    const jobAfter = jobLevelInfo((player.jobs.find((j) => j.id === jobId)?.xp ?? 0) + amount).level
+    const stageAfter = masterStage(jobAfter)
+    const mastered = stageAfter > masterStage(jobBefore) ? { name: player.job.name, icon: player.job.icon, stage: stageAfter as 1 | 2, text: masterText(player.job.master) } : null
     const stmts = [
       // XP 2 倍チケットを使ったら 1 回分減らす
       db
@@ -267,7 +295,7 @@ export async function applyTaskXp(db: D1Database, userId: string, before: any, n
     if (level > prevLevel) stmts.push(logActivity(db, userId, 'levelup', `Lv${level}`))
     for (const j of opened) stmts.push(logActivity(db, userId, 'job', `${j.icon} ${j.name}`))
     await db.batch(stmts)
-    return { amount, gold, bonuses, level, leveledUp: level > prevLevel, unlocked }
+    return { amount, gold, bonuses, level, leveledUp: level > prevLevel, unlocked, mastered }
   }
 
   // 完了から戻した: 付与済み XP・ゴールド・職業 XP を取り消し、使った XP 2 倍チケットは返す
@@ -303,6 +331,8 @@ function taskExtras(p: PlayerState) {
     const b = petBonus(pet, lv)
     list.push({ label: `${pet.emoji}${petName(p, pet)}${lv > 1 ? `★${lv}` : ''}`, xp: b.xp, gold: b.gold })
   }
+  const mt = p.masterTotal
+  if (mt && (mt.xp || mt.gold)) list.push({ label: `🎖️マスター${mt.xp ? ` XP+${Math.round(mt.xp * 100)}%` : ''}`, xp: mt.xp, gold: mt.gold })
   const ev = activeEvent(jstToday())
   if (ev) list.push({ label: `${ev.icon}${ev.name} +${Math.round(EVENT_XP * 100)}%`, xp: EVENT_XP })
   if ((p.boostLeft ?? 0) > 0) list.push({ label: '🎫XP2倍', double: true })

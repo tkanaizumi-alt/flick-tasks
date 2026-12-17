@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { m as motion } from 'motion/react'
-import { effectLabel, RARITY_ORDER, WEAPON_KINDS, weaponKind, RARITY_SELL, REROLL_GOLD, SET_NEED, SLOTS, setEffectLabel, setOf, type Item } from '../../shared/game'
+import { effectLabel, FAV_WEAPON_ATK, isFavWeapon, RARITY_ORDER, WEAPON_KINDS, weaponKind, weaponsText, RARITY_SELL, REROLL_GOLD, SET_NEED, SLOTS, setEffectLabel, setOf, type Item, type JobDef } from '../../shared/game'
 import { PLUS_MAX, enhanceGold, enhanceTo, higherRarity, lowerRarity, type MergeOptions, type MergeStep, REFORGE_GOLD, reforgeStats } from '../../shared/extras'
 import { GearIcon } from './GearIcon'
 import type { ChestSold } from '../api'
@@ -12,7 +12,7 @@ const slotLabel = (i: Pick<Item, 'slot' | 'name'>) => {
 const statText = (i: Pick<Item, 'atk' | 'hp' | 'crit' | 'heal'>) =>
   [i.atk && `攻撃+${i.atk}`, i.hp && `体力+${i.hp}`, i.crit && `会心+${i.crit}%`, i.heal && `回復+${i.heal}`].filter(Boolean).join(' ')
 
-export function ItemCard({ item, equipped, onClick }: { item: Item; equipped?: boolean; onClick?: () => void }) {
+export function ItemCard({ item, equipped, fav, onClick }: { item: Item; equipped?: boolean; fav?: boolean; onClick?: () => void }) {
   return (
     <button className={`item-card r-${item.rarity} ${equipped ? 'eq' : ''}`} onClick={onClick} data-testid="item" aria-label={`${item.rarity} ${item.name}`}>
       <span className="item-rarity">{item.rarity}</span>
@@ -23,6 +23,11 @@ export function ItemCard({ item, equipped, onClick }: { item: Item; equipped?: b
       </span>
       {item.effect && <span className="item-fx">✦</span>}
       {equipped && <span className="item-eq">E</span>}
+      {fav && (
+        <span className="item-fav" title="今の職業の得意武器">
+          ◎
+        </span>
+      )}
     </button>
   )
 }
@@ -227,12 +232,14 @@ interface SheetProps {
   /** 打ち直し (今のステージの強さに上げ直す) */
   stage: number
   onReforge: () => void
+  /** 今の職業 (得意武器の表示) */
+  job?: Pick<JobDef, 'name' | 'weapons'>
 }
 
 const STAT_NAME = { atk: '攻撃', hp: '体力', crit: '会心', heal: '回復' } as const
 
 /** アイテムの詳細と 装備 / 外す / 売る */
-export function ItemSheet({ item, equipped, current, busy, onClose, onEquip, onSell, materials, gold, onEnhance, onReroll, stage, onReforge }: SheetProps) {
+export function ItemSheet({ item, equipped, current, busy, onClose, onEquip, onSell, materials, gold, onEnhance, onReroll, stage, onReforge, job }: SheetProps) {
   const reforged = reforgeStats(item, stage)
   const gains = (['atk', 'hp', 'crit', 'heal'] as const).filter((k) => reforged[k] > item[k])
   const reforgeCost = REFORGE_GOLD[item.rarity]
@@ -268,6 +275,13 @@ export function ItemSheet({ item, equipped, current, busy, onClose, onEquip, onS
               {item.plus ? <b className="item-plus">+{item.plus}</b> : null}
             </div>
             <div className="muted">{slotLabel(item)}</div>
+            {job && item.slot === 'weapon' && (
+              <div className={`is-fav ${isFavWeapon(job, item) ? 'on' : ''}`} data-testid="item-fav">
+                {isFavWeapon(job, item)
+                  ? `◎ ${job.name}の得意武器（攻撃+${Math.round(FAV_WEAPON_ATK * 100)}%）`
+                  : `${job.name}の得意武器は ${weaponsText(job.weapons) || 'なし'}`}
+              </div>
+            )}
           </div>
         </div>
         <ul className="is-stats">

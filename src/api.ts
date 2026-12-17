@@ -19,6 +19,8 @@ export interface XpChange {
   level: number
   leveledUp: boolean
   unlocked?: { name: string; icon: string; tier?: number } | null
+  /** 今の職業のマスター報酬が増えた (1 半分 / 2 全部) */
+  mastered?: { name: string; icon: string; stage: 1 | 2; text: string } | null
 }
 
 export class HttpError extends Error {

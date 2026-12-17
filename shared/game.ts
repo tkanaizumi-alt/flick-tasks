@@ -43,6 +43,10 @@ export interface JobDef {
   /** ターン制バトルで使えるわざ (shared/turn.ts の TECHS) と必殺技 (SPECIALS) */
   techs?: string[]
   special?: string
+  /** 得意な武器の種類。装備している武器が得意武器なら攻撃 +FAV_WEAPON_ATK */
+  weapons?: WeaponKind[]
+  /** マスター報酬 (職業Lv MASTER_HALF で半分、Lv30 で全部が、どの職業でも永久に効く) */
+  master?: MasterReward
 }
 
 export interface JobProgress {
@@ -56,6 +60,9 @@ export interface JobProgress {
   current: number
   next: number
   max: boolean
+  weapons?: WeaponKind[]
+  /** マスター報酬の中身 (Lv30 のときの全部) と、今の段階 (0 まだ / 1 半分 / 2 全部) */
+  master?: { text: string; stage: 0 | 1 | 2 }
 }
 
 export interface PlayerState {
@@ -89,6 +96,7 @@ export interface PlayerState {
   labBest?: number // 時の迷宮の最高記録 (突破した階)
   urPity?: number // 宝箱で最後に UR が出てから開けた回数 (UR_PITY 回目で UR 確定)
   codexClaimed?: number // 図鑑のご褒美を受け取った数
+  masterTotal?: MasterReward // マスター報酬の合計 (戦闘の分は bonus に入っている。XP・ゴールドはタスク完了時に足す)
 }
 
 /** 持てる装備の数 (ショップで増やした分を含む) */
@@ -122,13 +130,70 @@ export type BattleStats = Pick<PlayerState, 'stats' | 'skills'> &
 
 // ---------- 冒険職 (基本職) ----------
 export const BASE_JOBS: JobDef[] = [
-  { id: 'warrior', name: '戦士', icon: '⚔️', desc: '攻撃と体力のバランスが良い', tier: 1, atk: 1.2, hp: 1.1, crit: 0, heal: 1, healAdd: 0, guard: 1, critDmg: 0, techs: ['twin'], special: 'sword' },
-  { id: 'knight', name: '騎士', icon: '🛡️', desc: '体力が高く、受けるダメージ-12%', tier: 1, atk: 1.1, hp: 1.3, crit: 0, heal: 1, healAdd: 0, guard: 0.88, critDmg: 0, techs: ['bash'], special: 'aegis' },
-  { id: 'thief', name: '盗賊', icon: '🗡️', desc: '会心率+18%、会心ダメージ+40%', tier: 1, atk: 1.15, hp: 1.05, crit: 18, heal: 1, healAdd: 0, guard: 1, critDmg: 0.4, techs: ['stab'], special: 'shadow' },
-  { id: 'cleric', name: '僧侶', icon: '✨', desc: '毎ターンの回復が大きい', tier: 1, atk: 1.05, hp: 1.15, crit: 0, heal: 1.45, healAdd: 4, guard: 1, critDmg: 0, techs: ['pray'], special: 'bless' },
-  { id: 'mage', name: '魔法使い', icon: '🪄', desc: '攻撃力がとても高いが打たれ弱い', tier: 1, atk: 1.55, hp: 0.8, crit: 8, heal: 1, healAdd: 0, guard: 1, critDmg: 0, techs: ['fire'], special: 'meteor' },
+  { id: 'warrior', name: '戦士', icon: '⚔️', desc: '攻撃と体力のバランスが良い', tier: 1, atk: 1.2, hp: 1.1, crit: 0, heal: 1, healAdd: 0, guard: 1, critDmg: 0, techs: ['twin'], special: 'sword', weapons: ['sword', 'axe'], master: { atk: 0.04 } },
+  { id: 'knight', name: '騎士', icon: '🛡️', desc: '体力が高く、受けるダメージ-12%', tier: 1, atk: 1.1, hp: 1.3, crit: 0, heal: 1, healAdd: 0, guard: 0.88, critDmg: 0, techs: ['bash'], special: 'aegis', weapons: ['sword', 'hammer'], master: { hp: 0.04 } },
+  { id: 'thief', name: '盗賊', icon: '🗡️', desc: '会心率+18%、会心ダメージ+40%', tier: 1, atk: 1.15, hp: 1.05, crit: 18, heal: 1, healAdd: 0, guard: 1, critDmg: 0.4, techs: ['stab'], special: 'shadow', weapons: ['dagger'], master: { crit: 4 } },
+  { id: 'cleric', name: '僧侶', icon: '✨', desc: '毎ターンの回復が大きい', tier: 1, atk: 1.05, hp: 1.15, crit: 0, heal: 1.45, healAdd: 4, guard: 1, critDmg: 0, techs: ['pray'], special: 'bless', weapons: ['staff', 'hammer'], master: { heal: 2 } },
+  { id: 'mage', name: '魔法使い', icon: '🪄', desc: '攻撃力がとても高いが打たれ弱い', tier: 1, atk: 1.55, hp: 0.8, crit: 8, heal: 1, healAdd: 0, guard: 1, critDmg: 0, techs: ['fire'], special: 'meteor', weapons: ['staff'], master: { atk: 0.04 } },
+  { id: 'lancer', name: '槍兵', icon: '🐎', desc: '体力が高く、会心も少しある。槍の扱いがうまい', tier: 1, atk: 1.15, hp: 1.2, crit: 4, heal: 1, healAdd: 0, guard: 1, critDmg: 0, techs: ['pierce'], special: 'dragon', weapons: ['spear'], master: { hp: 0.04 } },
+  { id: 'archer', name: '弓使い', icon: '🏹', desc: '会心率+14%。離れて戦うので少し打たれ弱い', tier: 1, atk: 1.3, hp: 0.95, crit: 14, heal: 1, healAdd: 0, guard: 1, critDmg: 0.2, techs: ['volley'], special: 'arrows', weapons: ['bow'], master: { crit: 4 } },
+  { id: 'bard', name: '吟遊詩人', icon: '🎻', desc: '歌で自分を強くする。受けるダメージ-5%、少し回復', tier: 1, atk: 1.05, hp: 1.1, crit: 0, heal: 1.2, healAdd: 2, guard: 0.95, critDmg: 0, techs: ['cheer'], special: 'aria', weapons: ['bow', 'staff'], master: { xp: 0.04 } },
 ]
 export const DEFAULT_JOB = BASE_JOBS[0]
+
+// ---------- 得意武器 ----------
+/** 得意武器を装備しているときの攻撃の上乗せ */
+export const FAV_WEAPON_ATK = 0.15
+/** 今の職業の得意武器を装備しているか */
+export function favWeapon(p: Pick<BattleStats, 'items' | 'equipped' | 'job'>) {
+  const w = (p.items ?? []).find((i) => i.id === p.equipped?.weapon)
+  return !!w && isFavWeapon(p.job ?? DEFAULT_JOB, w)
+}
+export const isFavWeapon = (job: Pick<JobDef, 'weapons'>, item: Pick<Item, 'slot' | 'name'>) => item.slot === 'weapon' && !!job.weapons?.includes(weaponKind(item.name))
+export const weaponsText = (w: WeaponKind[] | undefined) => (w ?? []).map((k) => WEAPON_KINDS[k].label).join('・')
+
+// ---------- マスター報酬 ----------
+/** 職業ごとのマスター報酬。atk・hp は倍率への加算、crit は会心率 (%)、heal は毎ターン回復、guard は受けるダメージの減り、xp・gold はタスクの上乗せ */
+export interface MasterReward {
+  atk?: number
+  hp?: number
+  crit?: number
+  critDmg?: number
+  heal?: number
+  guard?: number
+  xp?: number
+  gold?: number
+}
+/** この職業Lvで半分、JOB_LEVEL_MAX で全部 */
+export const MASTER_HALF = 15
+export const masterStage = (level: number): 0 | 1 | 2 => (level >= JOB_LEVEL_MAX ? 2 : level >= MASTER_HALF ? 1 : 0)
+const MASTER_KEYS = ['atk', 'hp', 'crit', 'critDmg', 'heal', 'guard', 'xp', 'gold'] as const
+/** 職業ごとの (マスター報酬, 職業Lv) から、今効いているマスター報酬の合計 */
+export function masterTotal(list: { master?: MasterReward; level: number }[]): MasterReward {
+  const out: MasterReward = {}
+  for (const { master, level } of list) {
+    const rate = [0, 0.5, 1][masterStage(level)]
+    if (!master || !rate) continue
+    for (const k of MASTER_KEYS) if (master[k]) out[k] = Math.round(((out[k] ?? 0) + master[k]! * rate) * 1000) / 1000
+  }
+  return out
+}
+const mPct = (v: number) => `${Math.round(v * 1000) / 10}%`
+const mNum = (v: number) => `${Math.round(v * 10) / 10}`
+/** マスター報酬の説明 (例: 攻撃+4%・会心+4%) */
+export function masterText(m: MasterReward | undefined) {
+  if (!m) return ''
+  const out: string[] = []
+  if (m.atk) out.push(`攻撃+${mPct(m.atk)}`)
+  if (m.hp) out.push(`体力+${mPct(m.hp)}`)
+  if (m.crit) out.push(`会心+${mNum(m.crit)}%`)
+  if (m.critDmg) out.push(`会心ダメージ+${mPct(m.critDmg)}`)
+  if (m.heal) out.push(`回復+${mNum(m.heal)}/ターン`)
+  if (m.guard) out.push(`受けるダメージ-${mPct(m.guard)}`)
+  if (m.xp) out.push(`タスクのXP+${mPct(m.xp)}`)
+  if (m.gold) out.push(`タスクのゴールド+${mPct(m.gold)}`)
+  return out.join('・')
+}
 
 /** 職業レベル: その職業で獲得した XP で上がる */
 export const jobXpForNext = (level: number) => 30 + (level - 1) * 15
@@ -201,8 +266,9 @@ export function effectiveStats(p: BattleStats) {
   }
   const b = p.bonus ?? NO_BONUS
   const sb = setBonus(gear)
+  const fav = favWeapon(p) ? 1 + FAV_WEAPON_ATK : 1
   return {
-    atk: Math.round(raw('atk') * job.atk * m * b.atk * sb.atk),
+    atk: Math.round(raw('atk') * job.atk * m * b.atk * sb.atk * fav),
     hp: Math.round(raw('hp') * job.hp * m * b.hp * sb.hp),
     crit: Math.min(CRIT_CAP, raw('crit') + job.crit + b.crit + sb.crit),
     heal: Math.round(raw('heal') * job.heal + job.healAdd + b.heal),
