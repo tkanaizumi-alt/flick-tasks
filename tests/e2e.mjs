@@ -444,7 +444,23 @@ check('知らない種類は断る', (await B.call(`/api/tasks/${rt.id}/reaction
   }
 }
 
-// 装備の一括合成 (同じ部位・同じレア度どうし。装備中と ✦ 付きは素材にしない)
+// 装備のお気に入り (合成の素材にしない・売れない)
+let favId = null
+{
+  const p = (await A.call('/api/player')).player
+  const eq = Object.values(p.equipped)
+  // 素材になりそうなもの (同じ部位・同じレア度がほかにもある、装備していない、✦ なし)
+  const cand = p.items.find((i) => !eq.includes(i.id) && !i.effect && p.items.some((x) => x.id !== i.id && x.slot === i.slot && x.rarity === i.rarity))
+  if (cand) {
+    const r = await A.call(`/api/items/${cand.id}/favorite`, 'POST', { on: true })
+    check('装備をお気に入りにできる', r.player?.items.find((i) => i.id === cand.id)?.favorite === true, r)
+    check('お気に入りは売れない', (await A.call(`/api/items/${cand.id}/sell`, 'POST', {})).status === 400)
+    favId = cand.id
+  }
+  check('ほかの人の装備はお気に入りにできない', (await B.call(`/api/items/${p.items[0]?.id}/favorite`, 'POST', { on: true })).status === 400)
+}
+
+// 装備の一括合成 (同じ部位・同じレア度どうし。装備中と ✦ 付きとお気に入りは素材にしない)
 {
   const p0 = (await A.call('/api/player')).player
   const r = await A.call('/api/items/merge-all', 'POST', {})
@@ -455,7 +471,14 @@ check('知らない種類は断る', (await B.call(`/api/tasks/${rt.id}/reaction
     check('装備中と ✦ 付きは素材にしない', !gone.some((i) => eq.includes(i.id) || i.effect), gone)
     check('一括合成で強化される', r.player.items.some((x) => (x.plus ?? 0) > (p0.items.find((i) => i.id === x.id)?.plus ?? 0)))
   }
-  check('合成するものがないときは断る', (await A.call('/api/items/merge-all', 'POST', {})).status === 400)
+  if (favId) {
+    const after = (await A.call('/api/player')).player
+    check('お気に入りは一括合成で消えない', after.items.some((i) => i.id === favId && i.favorite), favId)
+    const off = await A.call(`/api/items/${favId}/favorite`, 'POST', { on: false })
+    check('お気に入りを外せる', off.player?.items.find((i) => i.id === favId)?.favorite === false)
+  }
+  const again = await A.call('/api/items/merge-all', 'POST', {})
+  check('合成するものがないときは断る', again.status === 400, { first: { status: r.status, merged: r.merged, used: r.used, error: r.error }, again: { status: again.status, merged: again.merged, used: again.used, error: again.error } })
 }
 
 // 仕事ぶりのボーナス: 依頼 +10%・完了する日に付けた期限は期限内ボーナスなし

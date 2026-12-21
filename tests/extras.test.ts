@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EVENTS, PETS, activeEvent, bagPrice, battleAdvice, enhanceGold, eventBoss, eventGearRarity, REMATCH_DAILY, rematchGold, hasEventSkin, bulkMergePlan, higherRarity, lowerRarity, materialsFor, PLUS_MAX, enhanceTo, statAt, statsAt, baseOf, reforgeBase, SEED_DROP_STAGE, SEED_DROP_EVENT, mondayOf, raidForWeek, shopPrice, srChestRarity } from '../shared/extras'
-import { INVENTORY_MAX, SKINS, computeXp, duelRate, effectiveStats, enemyForStage, invMax, simulateDuel, skinEffectLabel, skinUnlocked, spInfo, type BattleResult } from '../shared/game'
+import { INVENTORY_MAX, SKINS, computeXp, duelRate, effectiveStats, enemyForStage, invMax, simulateDuel, skinEffectLabel, skinUnlocked, spInfo, type BattleResult, type Item } from '../shared/game'
 
 describe('ゲームの追加要素', () => {
   it('レイド: 週ごとに決まったボス、HP は人数 × 250', () => {
@@ -119,10 +119,31 @@ describe('腕試しと限定ボス', () => {
     expect(r.enemy.hp).toBe(effectiveStats(base).hp)
     expect(r.turns.at(-1)!.enemyHp === 0 || r.turns.at(-1)!.hp === 0 || r.turns.length === 30).toBe(true)
   })
-  it('限定ボスは今の進み具合に合わせた強さ', () => {
+  it('限定ボスは今の進み具合に合わせた強さ (最後に倒したボスより少し弱い)', () => {
     const ev = EVENTS.find((x) => x.id === 'halloween')!
-    expect(eventBoss(ev, 1).hp).toBe(Math.round(enemyForStage(1).hp * 1.4))
+    expect(eventBoss(ev, 1).hp).toBe(Math.round(enemyForStage(1).hp * 0.95))
     expect(eventBoss(ev, 10).hp).toBeGreaterThan(eventBoss(ev, 5).hp)
+    // 今挑んでいるボス (壁) より弱い。どの進み具合でも
+    for (const s of [2, 10, 30, 31, 59, 100, 101, 107, 130]) {
+      const e = eventBoss(ev, s)
+      const prev = enemyForStage(s - 1)
+      const wall = enemyForStage(s)
+      expect(e.hp, `stage ${s}`).toBeLessThan(prev.hp)
+      expect(e.atk, `stage ${s}`).toBeLessThanOrEqual(prev.atk)
+      expect(e.hp, `stage ${s}`).toBeLessThan(wall.hp)
+    }
+  })
+  it('お気に入りの装備は合成の素材にならない', () => {
+    const gear = (id: string, extra: Partial<Item> = {}): Item => ({ id, slot: 'head', name: 'かぶと', icon: 'head', rarity: 'R', atk: 0, hp: 10, crit: 0, heal: 0, effect: null, plus: 0, ...extra })
+    const items = [gear('a'), gear('b', { favorite: true }), gear('c')]
+    const plan = bulkMergePlan(items, [])
+    const used = plan.flatMap((s) => s.materials.map((m) => m.id))
+    expect(used).not.toContain('b')
+    // お気に入りは強化先にはなる (素材として消えないだけ)
+    expect(plan[0].target.id).toBe('b')
+    expect(materialsFor(gear('x'), items, []).map((m) => m.id)).toEqual(['a', 'c'])
+    // お気に入りしかないときは合成しない
+    expect(bulkMergePlan([gear('a', { favorite: true }), gear('b', { favorite: true })], [])).toEqual([])
   })
   it('どのイベントにも限定ボスと 4 部位の限定装備', () => {
     for (const ev of EVENTS) {

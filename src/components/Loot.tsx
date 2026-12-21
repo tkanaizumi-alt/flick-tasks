@@ -22,6 +22,11 @@ export function ItemCard({ item, equipped, fav, onClick }: { item: Item; equippe
         {item.plus ? <b className="item-plus">+{item.plus}</b> : null}
       </span>
       {item.effect && <span className="item-fx">✦</span>}
+      {item.favorite && (
+        <span className="item-heart" title="お気に入り (合成の素材にしない・売れない)" data-testid="item-heart">
+          ♥
+        </span>
+      )}
       {equipped && <span className="item-eq">E</span>}
       {fav && (
         <span className="item-fav" title="今の職業の得意武器">
@@ -179,7 +184,7 @@ export function MergeSheet({ plan, opts, busy, onClose, onMerge }: { plan: Merge
         </div>
         <h3 className="merge-title">⚒️ 一括合成</h3>
         <p className="muted merge-note">
-          同じ部位の装備をまとめて合成します（{opts.maxRarity === 'N' ? 'N だけ' : `N〜${opts.maxRarity}`}）。{plan.length}個が強くなり、素材の{used}個はなくなります。装備中の装備は素材にしません。
+          同じ部位の装備をまとめて合成します（{opts.maxRarity === 'N' ? 'N だけ' : `N〜${opts.maxRarity}`}）。{plan.length}個が強くなり、素材の{used}個はなくなります。装備中と♥お気に入りの装備は素材にしません。
           {opts.effects ? <b className="merge-warn"> ✦ 付きの装備も素材になります。</b> : ' ✦ 付きの装備は素材にしません。'}
           {opts.lowerMax && ' 1つ下のレア度の+10も素材にします（1段階ぶん）。'}
         </p>
@@ -222,6 +227,8 @@ interface SheetProps {
   onClose: () => void
   onEquip: (on: boolean) => void
   onSell: () => void
+  /** お気に入りを付ける / 外す */
+  onFavorite: (on: boolean) => void
   /** 強化の素材に使える装備 (同じ部位で、同じレア度か 1 つ下のレア度の +10。装備していないもの) */
   materials: Item[]
   /** 持っているゴールド (ゴールドで強化できるか) */
@@ -239,7 +246,7 @@ interface SheetProps {
 const STAT_NAME = { atk: '攻撃', hp: '体力', crit: '会心', heal: '回復' } as const
 
 /** アイテムの詳細と 装備 / 外す / 売る */
-export function ItemSheet({ item, equipped, current, busy, onClose, onEquip, onSell, materials, gold, onEnhance, onReroll, stage, onReforge, job }: SheetProps) {
+export function ItemSheet({ item, equipped, current, busy, onClose, onEquip, onSell, onFavorite, materials, gold, onEnhance, onReroll, stage, onReforge, job }: SheetProps) {
   const reforged = reforgeStats(item, stage)
   const gains = (['atk', 'hp', 'crit', 'heal'] as const).filter((k) => reforged[k] > item[k])
   const reforgeCost = REFORGE_GOLD[item.rarity]
@@ -269,7 +276,7 @@ export function ItemSheet({ item, equipped, current, busy, onClose, onEquip, onS
           <span className="is-icon">
             <GearIcon slot={item.slot} rarity={item.rarity} name={item.name} size={40} />
           </span>
-          <div>
+          <div className="is-title">
             <div className="is-name">
               <span className="item-rarity inline">{item.rarity}</span> {item.name}
               {item.plus ? <b className="item-plus">+{item.plus}</b> : null}
@@ -283,7 +290,19 @@ export function ItemSheet({ item, equipped, current, busy, onClose, onEquip, onS
               </div>
             )}
           </div>
+          <button
+            className={`fav-toggle ${item.favorite ? 'on' : ''}`}
+            disabled={busy}
+            onClick={() => onFavorite(!item.favorite)}
+            aria-pressed={!!item.favorite}
+            title={item.favorite ? 'お気に入りを外す' : 'お気に入りにする (合成の素材にしない・売れない)'}
+            data-testid="favorite-toggle"
+          >
+            <span>{item.favorite ? '♥' : '♡'}</span>
+            <small>お気に入り</small>
+          </button>
         </div>
+        {item.favorite && <div className="is-favnote">♥ お気に入りは合成の素材にならず、売れません</div>}
         <ul className="is-stats">
           {(['atk', 'hp', 'crit', 'heal'] as const)
             .filter((k) => item[k] || (current && current[k]))
@@ -363,7 +382,7 @@ export function ItemSheet({ item, equipped, current, busy, onClose, onEquip, onS
           <button className="pill-btn primary grow" disabled={busy} onClick={() => onEquip(!equipped)} data-testid="equip-toggle">
             {equipped ? '外す' : `${slotLabel(item)}に装備`}
           </button>
-          <button className="pill-btn ghost" disabled={busy || equipped} onClick={onSell} data-testid="sell">
+          <button className="pill-btn ghost" disabled={busy || equipped || !!item.favorite} onClick={onSell} data-testid="sell">
             売る 💰{RARITY_SELL[item.rarity]}
           </button>
         </div>

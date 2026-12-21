@@ -108,6 +108,7 @@ const toItem = (r: any): Item => ({
   effect: r.effect ?? null,
   plus: r.plus ?? 0,
   base: { atk: r.base_atk ?? 0, hp: r.base_hp ?? 0, crit: r.base_crit ?? 0, heal: r.base_heal ?? 0 },
+  favorite: !!r.favorite,
 })
 
 export async function getPlayer(db: D1Database, userId: string): Promise<PlayerState> {
@@ -483,7 +484,7 @@ export async function enhanceItem(db: D1Database, userId: string, itemId: string
     db
       .prepare('UPDATE items SET plus = ?, atk = ?, hp = ?, crit = ?, heal = ?, base_atk = ?, base_hp = ?, base_crit = ?, base_heal = ? WHERE id = ? AND user_id = ? AND plus = ?')
       .bind(after, s2.atk, s2.hp, s2.crit, s2.heal, base.atk, base.hp, base.crit, base.heal, item.id, userId, before),
-    db.prepare('DELETE FROM items WHERE id = ? AND user_id = ? AND changes() > 0').bind(material.id, userId),
+    db.prepare('DELETE FROM items WHERE id = ? AND user_id = ? AND favorite = 0 AND changes() > 0').bind(material.id, userId),
   ])
   if (!r[0].meta.changes) return { error: 'もう一度お試しください' }
   return { player: await getPlayer(db, userId), plus: after, gained: after - before }
@@ -508,7 +509,7 @@ export async function mergeAll(db: D1Database, userId: string, opts: MergeOption
         .bind(s.to, ts.atk, ts.hp, ts.crit, ts.heal, tb.atk, tb.hp, tb.crit, tb.heal, t.id, userId, s.from),
     )
     for (const m of s.materials) {
-      stmts.push(db.prepare('DELETE FROM items WHERE id = ? AND user_id = ? AND EXISTS (SELECT 1 FROM items WHERE id = ? AND plus = ?)').bind(m.id, userId, t.id, s.to))
+      stmts.push(db.prepare('DELETE FROM items WHERE id = ? AND user_id = ? AND favorite = 0 AND EXISTS (SELECT 1 FROM items WHERE id = ? AND plus = ?)').bind(m.id, userId, t.id, s.to))
     }
   }
   await db.batch(stmts)
@@ -879,13 +880,21 @@ export async function equipSet(db: D1Database, userId: string, set: Partial<Reco
   return { player: await getPlayer(db, userId) }
 }
 
+/** お気に入りを付ける / 外す。お気に入りは合成の素材にならず、売れない */
+export async function setFavorite(db: D1Database, userId: string, itemId: string, on: boolean) {
+  const r = await db.prepare('UPDATE items SET favorite = ? WHERE id = ? AND user_id = ?').bind(on ? 1 : 0, itemId, userId).run()
+  if (!r.meta.changes) return { error: 'アイテムがありません' }
+  return { player: await getPlayer(db, userId) }
+}
+
 export async function sellItem(db: D1Database, userId: string, itemId: string) {
   const p = await getPlayer(db, userId)
   const item = p.items.find((i) => i.id === itemId)
   if (!item) return { error: 'アイテムがありません' }
   if (Object.values(p.equipped).includes(item.id)) return { error: '装備中は売れません' }
+  if (item.favorite) return { error: 'お気に入りは売れません' }
   await db.batch([
-    db.prepare('DELETE FROM items WHERE id = ? AND user_id = ?').bind(item.id, userId),
+    db.prepare('DELETE FROM items WHERE id = ? AND user_id = ? AND favorite = 0').bind(item.id, userId),
     db.prepare('UPDATE players SET gold = gold + ?, updated_at = ? WHERE user_id = ?').bind(RARITY_SELL[item.rarity as Rarity], Date.now(), userId),
   ])
   return { player: await getPlayer(db, userId) }

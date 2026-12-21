@@ -1,5 +1,5 @@
 /** 冒険 (ミニゲーム) */
-import { addStat, equipSet, claimAllMissions, claimMission,equipItem, fight, getMissions, getPlayer, learnSkill, openChest, resetBuild, sellItem, setJob, setSkin, setTitle, setPet, enhanceItem, mergeAll, buyShop, buySkin, evolvePet, renamePet, rerollItem, reforgeItem } from '../game'
+import { addStat, equipSet, claimAllMissions, claimMission,equipItem, fight, getMissions, getPlayer, learnSkill, openChest, resetBuild, sellItem, setFavorite, setJob, setSkin, setTitle, setPet, enhanceItem, mergeAll, buyShop, buySkin, evolvePet, renamePet, rerollItem, reforgeItem } from '../game'
 import { DEFAULT_MERGE, type MergeOptions } from '../../shared/extras'
 import { claimCodex, claimCoop, codexState, coopState } from '../coop'
 import { activeTurn, actTurn, startTurn, type TurnKind } from '../turn'
@@ -206,6 +206,11 @@ game.post('/equip-set', async (c) => {
 game.post('/items/:id/equip', async (c) => {
   const { on } = await c.req.json<{ on?: boolean }>().catch(() => ({ on: true }))
   return gameResponse(c, await equipItem(c.env.DB, c.get('user').id, c.req.param('id'), on !== false))
+})
+
+game.post('/items/:id/favorite', async (c) => {
+  const { on } = await c.req.json<{ on?: boolean }>().catch(() => ({ on: true }))
+  return gameResponse(c, await setFavorite(c.env.DB, c.get('user').id, c.req.param('id'), on !== false))
 })
 
 game.post('/items/:id/sell', async (c) => gameResponse(c, await sellItem(c.env.DB, c.get('user').id, c.req.param('id'))))

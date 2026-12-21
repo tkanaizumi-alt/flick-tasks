@@ -946,6 +946,11 @@ export function Adventure({ player, name, picture, onPlayer, toast, onCelebrate 
             onSell={async () => {
               if (await run(() => api.sell(openItem.id))) setOpenItem(null)
             }}
+            onFavorite={async (on) => {
+              const r = await run(() => api.favorite(openItem.id, on))
+              const next = r?.player.items.find((i) => i.id === openItem.id)
+              if (next) setOpenItem(next)
+            }}
             materials={materialsFor(openItem, player.items, Object.values(player.equipped) as string[])}
             job={player.job}
             gold={player.gold}

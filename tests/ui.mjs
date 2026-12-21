@@ -351,6 +351,32 @@ async function run(label, viewport) {
     return jobs >= 8 && weapons === jobs && masters === jobs && stars === jobs
   })
 
+  await step('装備をお気に入りにすると ♥ が付き、売れなくなる', async () => {
+    await dismiss()
+    await page.getByTestId('nav-game').click()
+    await page.getByTestId('adv-loot').click()
+    const item = page.locator('[data-testid="item"]:not(.eq)').first()
+    if (!(await item.count())) return true // 装備を持っていない
+    await item.click()
+    await page.getByTestId('item-sheet').waitFor()
+    const toggle = page.getByTestId('favorite-toggle')
+    const was = (await toggle.getAttribute('aria-pressed')) === 'true'
+    if (!was) {
+      await toggle.click()
+      await page.locator('[data-testid="favorite-toggle"][aria-pressed="true"]').waitFor({ timeout: 10000 })
+    }
+    const sellOff = await page.getByTestId('sell').isDisabled()
+    const hearts = await page.getByTestId('item-heart').count()
+    if (!was) {
+      await toggle.click()
+      await page.locator('[data-testid="favorite-toggle"][aria-pressed="false"]').waitFor({ timeout: 10000 })
+    }
+    // シートの外 (上の端) を押して閉じる
+    await page.locator('.scrim:visible').last().click({ position: { x: 8, y: 8 } })
+    await page.getByTestId('item-sheet').waitFor({ state: 'detached', timeout: 10000 })
+    return sellOff && hearts >= 1
+  })
+
   await step('文字の大きさを変える', async () => {
     const before = await page.locator('#memo').boundingBox()
     await page.getByTestId('avatar').click()

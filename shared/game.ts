@@ -22,6 +22,8 @@ export interface Item {
   plus?: number
   /** 強化する前の強さ (今の強さ = base × 1.03^plus) */
   base?: Pick<Item, 'atk' | 'hp' | 'crit' | 'heal'>
+  /** お気に入り (合成の素材にしない・売れない) */
+  favorite?: boolean
 }
 
 /** 冒険職。倍率は最終ステータスにかかる */

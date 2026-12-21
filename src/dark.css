@@ -122,3 +122,5 @@
 /* ---- src/desktop.css ---- */
 :root[data-theme='dark'] .lt-pill { background: hsla(0, 0%, 12%, 1); }
 :root[data-theme='dark'] .board-col { background: hsla(0, 0%, 12%, 0.594); }
+:root[data-theme='dark'] .fav-toggle.on { background: hsla(330, 50%, 18%, 1); border-color: #a61e4d; color: #f783ac; }
+:root[data-theme='dark'] .is-favnote { background: hsla(330, 50%, 16%, 1); color: #f783ac; }

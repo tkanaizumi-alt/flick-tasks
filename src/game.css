@@ -277,3 +277,13 @@
 .chest-pity-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ff6b6b, #ffd43b, #51cf66, #339af0, #cc5de8); }
 .multi-sold { margin: 2px 0 8px; font-size: 12px; font-weight: 700; color: #8a6d00; text-align: center; }
 .chest-note { font-size: 11px; margin-top: 2px; }
+
+/* 装備のお気に入り */
+.item-heart { position: absolute; top: 2px; right: 6px; font-size: 11px; color: #e64980; }
+.item-fx ~ .item-heart { right: 17px; }
+.item-sheet .is-title { flex: 1; min-width: 0; }
+.fav-toggle { display: flex; flex-direction: column; align-items: center; gap: 1px; border: 1px solid var(--glass-edge); background: transparent; border-radius: 12px; padding: 5px 8px; cursor: pointer; color: var(--ink-3); flex-shrink: 0; }
+.fav-toggle span { font-size: 20px; line-height: 1; }
+.fav-toggle small { font-size: 9.5px; font-weight: 800; }
+.fav-toggle.on { color: #e64980; border-color: #f3a6c3; background: #fff0f6; }
+.is-favnote { font-size: 11.5px; font-weight: 750; color: #c2255c; background: #fff0f6; border-radius: 8px; padding: 5px 10px; margin: -4px 4px 10px; }

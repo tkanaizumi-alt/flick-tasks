@@ -105,6 +105,7 @@ export const api = {
   chest: (count = 1) => req<{ item: Item; items: Item[]; sold: ChestSold | null; player: PlayerState }>('/api/chest', { method: 'POST', json: { count } }),
   equipSet: (equipped: Partial<Record<Slot, string | null>>) => req<{ player: PlayerState }>('/api/equip-set', { method: 'POST', json: { equipped } }),
   equip: (id: string, on: boolean) => req<{ player: PlayerState }>(`/api/items/${id}/equip`, { method: 'POST', json: { on } }),
+  favorite: (id: string, on: boolean) => req<{ player: PlayerState }>(`/api/items/${id}/favorite`, { method: 'POST', json: { on } }),
   sell: (id: string) => req<{ player: PlayerState }>(`/api/items/${id}/sell`, { method: 'POST', json: {} }),
   missions: () => req<{ missions: Mission[] }>('/api/missions'),
   claim: (id: string) =>
