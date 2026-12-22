@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EVENTS, PETS, activeEvent, bagPrice, battleAdvice, enhanceGold, eventBoss, eventGearRarity, REMATCH_DAILY, rematchGold, hasEventSkin, bulkMergePlan, higherRarity, lowerRarity, materialsFor, PLUS_MAX, enhanceTo, statAt, statsAt, baseOf, reforgeBase, SEED_DROP_STAGE, SEED_DROP_EVENT, mondayOf, raidForWeek, shopPrice, srChestRarity } from '../shared/extras'
-import { INVENTORY_MAX, SKINS, computeXp, duelRate, effectiveStats, enemyForStage, invMax, simulateDuel, skinEffectLabel, skinUnlocked, spInfo, type BattleResult, type Item } from '../shared/game'
+import { INVENTORY_MAX, MAX_TURNS, SKINS, computeXp, duelRate, effectiveStats, enemyForStage, invMax, simulateDuel, skinEffectLabel, skinUnlocked, spInfo, type BattleResult, type Item } from '../shared/game'
 
 describe('ゲームの追加要素', () => {
   it('レイド: 週ごとに決まったボス、HP は人数 × 250', () => {
@@ -87,7 +87,7 @@ describe('ゲームの追加要素', () => {
     expect(battleAdvice(lose(enemy.hp * 0.8))).toContain('攻撃が大きく不足')
     expect(battleAdvice(lose(enemy.hp * 0.4))).toContain('もう少し')
     expect(battleAdvice(lose(enemy.hp * 0.1))).toContain('あと一押し')
-    expect(battleAdvice(lose(enemy.hp * 0.5, 30))).toContain('時間切れ')
+    expect(battleAdvice(lose(enemy.hp * 0.5, MAX_TURNS))).toContain('時間切れ')
   })
   it('ゴールドの使い道: 持ち物の枠・強化・スキン', () => {
     expect([0, 10, 20].map(bagPrice)).toEqual([300, 600, 900])

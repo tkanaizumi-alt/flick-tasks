@@ -417,7 +417,16 @@ export function rng(seed: number) {
   }
 }
 
-export const MAX_TURNS = 30
+export const MAX_TURNS = 50
+/**
+ * 長引いた戦い: LONG_FIGHT_TURN ターンを過ぎると、相手の攻撃が 1 ターンごとに LONG_FIGHT_RATE ずつ上がる。
+ * 以前は上限 30 ターンで時間切れ負けにしていたため、守りの強い装備ほど倒しきれずに負けていた (数字が上の装備で勝率が下がる)。
+ * 上限を 50 にし、そのぶん長引いたときだけ厳しくして、ふつうの勝率は前とほぼ同じにしている
+ * (壁のステージ前後の平均勝率: 前 32.8% → 32.6%)
+ */
+export const LONG_FIGHT_TURN = 25
+export const LONG_FIGHT_RATE = 0.05
+export const longFightMult = (turn: number) => (turn > LONG_FIGHT_TURN ? 1 + LONG_FIGHT_RATE * (turn - LONG_FIGHT_TURN) : 1)
 
 export function simulateBattle(p: BattleStats, enemy: Enemy, seed: number): BattleResult {
   const r = rng(seed)
@@ -471,7 +480,7 @@ export function simulateBattle(p: BattleStats, enemy: Enemy, seed: number): Batt
       if (fx.dodge && r() < fx.dodge) {
         log.dodged = true
       } else {
-        let taken = enemy.atk * (0.9 + r() * 0.2) * job.guard * bonus.guard * sb.guard
+        let taken = enemy.atk * (0.9 + r() * 0.2) * job.guard * bonus.guard * sb.guard * longFightMult(turn)
         if (fx.wall) taken *= 1 - fx.wall
         if (has('barrier') && turn <= 3) taken *= 0.5
         log.taken = Math.max(1, Math.round(taken))
@@ -535,6 +544,7 @@ export function simulateDuel(me: BattleStats, opp: BattleStats, who: { name: str
     dmg *= def.job.guard * def.bonus.guard * def.sb.guard
     if (def.fx.wall) dmg *= 1 - def.fx.wall
     if (def.has('barrier') && turn <= 3) dmg *= 0.5
+    dmg *= longFightMult(turn)
     dmg = Math.max(1, Math.round(dmg))
     def.hp -= dmg
     // 受けた側の反撃 (棘・カウンター)

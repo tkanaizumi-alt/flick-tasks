@@ -471,14 +471,15 @@ let favId = null
     check('装備中と ✦ 付きは素材にしない', !gone.some((i) => eq.includes(i.id) || i.effect), gone)
     check('一括合成で強化される', r.player.items.some((x) => (x.plus ?? 0) > (p0.items.find((i) => i.id === x.id)?.plus ?? 0)))
   }
+  // お気に入りを外す前に確かめる (外すとその装備が素材に使えるようになるので)
+  const again = await A.call('/api/items/merge-all', 'POST', {})
+  check('合成するものがないときは断る', again.status === 400, { first: { status: r.status, merged: r.merged, used: r.used, error: r.error }, again: { status: again.status, merged: again.merged, used: again.used, error: again.error } })
   if (favId) {
     const after = (await A.call('/api/player')).player
     check('お気に入りは一括合成で消えない', after.items.some((i) => i.id === favId && i.favorite), favId)
     const off = await A.call(`/api/items/${favId}/favorite`, 'POST', { on: false })
     check('お気に入りを外せる', off.player?.items.find((i) => i.id === favId)?.favorite === false)
   }
-  const again = await A.call('/api/items/merge-all', 'POST', {})
-  check('合成するものがないときは断る', again.status === 400, { first: { status: r.status, merged: r.merged, used: r.used, error: r.error }, again: { status: again.status, merged: again.merged, used: again.used, error: again.error } })
 }
 
 // 仕事ぶりのボーナス: 依頼 +10%・完了する日に付けた期限は期限内ボーナスなし

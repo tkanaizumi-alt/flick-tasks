@@ -110,3 +110,15 @@ describe('職業のわざ', () => {
     for (let k = 0; k < 20; k++) expect(turnBattle(q, enemy, sh, ['attack', 'attack', 'ice']).turns[2].stunned).toBeFalsy()
   })
 })
+
+describe('長引いた戦い', () => {
+  it('上限は 50 ターン。25 ターン目までは相手の攻撃はそのまま、そのあと上がる', async () => {
+    const { MAX_TURNS, longFightMult } = await import('../shared/game')
+    const { tbLongFightMult } = await import('../shared/turn')
+    expect(MAX_TURNS).toBe(50)
+    expect(longFightMult(25)).toBe(1)
+    expect(longFightMult(26)).toBeCloseTo(1.05)
+    expect(tbLongFightMult(25)).toBe(1)
+    expect(tbLongFightMult(27)).toBeCloseTo(1.6)
+  })
+})

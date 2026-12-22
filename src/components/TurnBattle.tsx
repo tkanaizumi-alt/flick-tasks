@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { m as motion } from 'motion/react'
 import { battleAdvice } from '../../shared/extras'
-import type { Item, PlayerState } from '../../shared/game'
+import { MAX_TURNS, type Item, type PlayerState } from '../../shared/game'
 import { SPECIALS, TB_ACTIONS, TB_GAUGE_MAX, TECHS, canAct, type TbState, type TbTurn, type TurnAction } from '../../shared/turn'
 import { api, HttpError, type TurnBattleInfo } from '../api'
 import { ItemCard } from './Loot'
@@ -285,7 +285,7 @@ export function TurnBattleModal({
                 </div>
               ) : !s.win ? (
                 <div className="result-sub" data-testid="battle-advice">
-                  💡 {s.turns.length >= 30 && s.enemyHp > 0 && s.hp > 0 ? '時間切れ。攻撃が足りません' : battleAdvice({ win: false, turns: s.turns, maxHp: s.maxHp, enemy: s.enemy })}
+                  💡 {s.turns.length >= MAX_TURNS && s.enemyHp > 0 && s.hp > 0 ? '時間切れ。攻撃が足りません' : battleAdvice({ win: false, turns: s.turns, maxHp: s.maxHp, enemy: s.enemy })}
                 </div>
               ) : null}
               <button className="pill-btn primary" onClick={onClose} data-testid="battle-close">

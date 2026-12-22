@@ -194,6 +194,15 @@ export interface TbState {
 }
 
 /** 敵の行動の順番 (選んだ行動に左右されないよう、別の乱数で先に決める) */
+/**
+ * ターン制の長引いた戦い (オートの longFightMult と同じ考え方)。ターン制は「まもる」と回復薬で長引きやすいので、強めにかける。
+ * 上限を 30 → 50 ターンにしても、ターン制の勝率が前とほぼ同じになるよう決めた (turn-balance.sim の平均: 前 58.8% → 59.1%)。
+ * 迷宮は上限と怒りを自分で決めているので、ここはかけない
+ */
+export const TB_LONG_FIGHT_TURN = 25
+export const TB_LONG_FIGHT_RATE = 0.3
+export const tbLongFightMult = (turn: number) => (turn > TB_LONG_FIGHT_TURN ? 1 + TB_LONG_FIGHT_RATE * (turn - TB_LONG_FIGHT_TURN) : 1)
+
 export function enemyMoves(seed: number, n = MAX_TURNS, chargeRate = TB_CHARGE_RATE): EnemyMove[] {
   const r = rng((seed ^ 0x9e3779b9) >>> 0)
   const out: EnemyMove[] = []
@@ -343,6 +352,7 @@ export function turnBattle(p: BattleStats, enemy: Enemy, seed: number, actions: 
         log.dodged = true
       } else {
         let taken = enemy.atk * (0.9 + r() * 0.2) * job.guard * bonus.guard * sb.guard
+        if (opts.maxTurns === undefined) taken *= tbLongFightMult(turn)
         if (enraged()) taken *= 1 + (opts.enrage ?? 0)
         if (move === 'heavy') taken *= TB_HEAVY_MULT
         if (action === 'guard') taken *= TB_GUARD
